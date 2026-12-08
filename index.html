@@ -184,19 +184,61 @@ function makeSample(){
   ITEMS0.forEach(([cat,pol,label,pk])=>{const id='i'+d.items.length;d.items.push({id,cat,pol,label,opp:null});if(pk){const [g,k]=pk.split('-');const base=g+'-'+k.slice(1);(pairs[base]=pairs[base]||{})[k[0]]=id}});
   Object.values(pairs).forEach(p=>{if(p.n&&p.p){d.items.find(x=>x.id===p.n).opp=p.p;d.items.find(x=>x.id===p.p).opp=p.n}});
   [['c1','4-1'],['c2','4-2']].forEach(([cid,name])=>{const roster=NAMES[cid].map((n,i)=>{const sid=cid+'s'+i;d.students[sid]={name:n};return sid});d.classes.push({id:cid,name,roster})});
-  let r=7;const rnd=()=>(r=(r*9301+49297)%233280)/233280;
+  let r=11;const rnd=()=>(r=(r*9301+49297)%233280)/233280;
   const lab=t=>d.items.find(x=>x.label===t).id;
-  d.classes.forEach(c=>{for(let w=1;w<=6;w++){c.roster.forEach(sid=>{const k=c.id+'|'+w+'|'+sid;const ab=rnd()<.08;d.att[k]={v:ab?'a':'p',t:now()};if(!ab)d.ach[k]={v:G4[rnd()<.15?1:rnd()<.6?2:3][0],t:now()}})}});
-  const add=(sid,w,label,star)=>{const cid=sid.slice(0,2);d.obs.push({id:uid(),sid,cid,w,item:lab(label),label,star:!!star,t:now()})};
-  add('c1s0',3,'공간지각이 뛰어남',true);add('c1s0',6,'공간지각이 뛰어남');add('c1s1',5,'여러 가지 답을 찾음');add('c1s3',4,'쉽게 포기함');add('c1s3',4,'힌트를 제공함');add('c1s3',6,'끝까지 포기하지 않음');add('c1s8',1,'발표를 매우 잘함');add('c1s4',2,'집중도가 뛰어남');add('c1s0',1,'밝고 적극적으로 참여함');add('c1s0',4,'밝고 적극적으로 참여함');add('c1s0',2,'집중도가 뛰어남');add('c1s0',5,'집중도가 뛰어남');add('c1s0',3,'자기 전략을 논리적으로 설명함');add('c1s0',6,'친구들과 다른 독특한 답·작품을 만듦',true);add('c1s3',5,'힌트 후 스스로 다시 시도함');add('c1s3',2,'친구와 잘 협력함');add('c1s3',6,'학기 초보다 점차 적극적으로 참여함');
-  d.weekly['c1|3']=[lab('공간지각이 뛰어남'),lab('발표를 매우 잘함')];
-  d.recent=[lab('공간지각이 뛰어남'),lab('끝까지 포기하지 않음'),lab('발표를 매우 잘함'),lab('쉽게 포기함')];
+  const mk=(cat,pol,label,say)=>{const id='m'+d.items.length;d.items.push({id,cat,pol,label,say,mine:true,opp:null});return label};
+  mk('att','neg','수업 시간에 떠들거나 딴짓을 함','수업 시간에 떠들거나 딴짓을 하는 경우가 종종 보이기도 하였습니다.');
+  mk('att','pos','교구 사용법을 친구에게 설명해 줌','교구 사용법을 친구에게 친절하게 설명해 주는 모습을 보였습니다.');
+  // 학생별 성향: [성취 수준 0~1, 잘한 점, 도움 필요, 교사 지도, 후반부에만 나오는 항목]
+  const P={
+   c1s0:[.85,['공간지각이 뛰어남','밝고 적극적으로 참여함','집중도가 뛰어남','친구들과 다른 독특한 답·작품을 만듦','자기 전략을 논리적으로 설명함'],[],[],[]],
+   c1s1:[.65,['여러 가지 답을 찾음','새 문제에 흥미와 질문이 많음','발표를 매우 잘함'],['서둘러 만들어 교구·그림이 부정확함'],[],[]],
+   c1s2:[.5,['집중도가 뛰어남','교구를 정교하게 다룸'],['발표를 어려워함'],['격려함'],[]],
+   c1s3:[.35,['끝까지 포기하지 않음','친구와 잘 협력함','힌트 후 스스로 다시 시도함'],['쉽게 포기함','힌트가 있어야 다음 단계로 나아감'],['힌트를 제공함','격려함'],['학기 초보다 점차 적극적으로 참여함']],
+   c1s4:[.7,['논리적으로 추론함','계산이 정확함','답이 조건에 맞는지 스스로 확인함'],['한 가지 방법만 고집함'],[],[]],
+   c1s5:[.55,['밝고 적극적으로 참여함','발표를 매우 잘함'],['활동 도중 집중이 흐트러짐'],['다시 과제에 집중하도록 안내함'],[]],
+   c1s6:[.6,['친구들과 다른 독특한 답·작품을 만듦','좋은 문제를 만듦','여러 가지 답을 찾음'],['조건을 놓침'],[],[]],
+   c1s7:[.75,['막히면 다른 방법으로 바꿔 시도함','어려운 과제에 자신 있게 도전함','전략(규칙)을 찾아 적용(일반화)함'],[],[],[]],
+   c1s8:[.6,['발표를 매우 잘함','친구와 잘 협력함','교구 사용법을 친구에게 설명해 줌'],['답 하나를 찾으면 멈춤'],[],[]],
+   c2s0:[.8,['도형 이해가 높음','공간지각이 뛰어남','예상하고 직접 확인해 봄'],[],[],[]],
+   c2s1:[.4,['교구를 정교하게 다룸'],['시작을 망설임','발표를 어려워함'],['격려함'],['학기 초보다 점차 적극적으로 참여함']],
+   c2s2:[.75,['경우를 빠짐없이 나누어 따짐','논리적으로 추론함','끝까지 포기하지 않음'],[],[],[]],
+   c2s3:[.5,['밝고 적극적으로 참여함','여러 가지 답을 찾음'],['수업 시간에 떠들거나 딴짓을 함','활동 도중 집중이 흐트러짐'],['다시 과제에 집중하도록 안내함'],[]],
+   c2s4:[.45,['친구와 잘 협력함','새 문제에 흥미와 질문이 많음'],['입체 구성을 어려워함'],['힌트를 제공함'],['힌트 후 스스로 다시 시도함']],
+   c2s5:[.7,['계산이 정확함','전략(규칙)을 찾아 적용(일반화)함','답이 조건에 맞는지 스스로 확인함'],['계산 실수가 잦음'],[],[]],
+   c2s6:[.45,['집중도가 뛰어남'],['조별 활동 참여가 적음','예시를 그대로 따라 만듦'],['격려함'],[]],
+   c2s7:[.8,['발표를 매우 잘함','어려운 과제에 자신 있게 도전함','친구들과 다른 독특한 답·작품을 만듦','교구 사용법을 친구에게 설명해 줌'],[],[],[]]
+  };
+  const last=d.weeks.length;
+  d.classes.forEach(c=>{for(let w=1;w<=last;w++){const used={};
+    c.roster.forEach(sid=>{const k=c.id+'|'+w+'|'+sid,[lv,po,ne,su,late]=P[sid];const ab=rnd()<.06;d.att[k]={v:ab?'a':'p',t:now()};if(ab)return;
+      if(w===last){d.ach[k]={v:'참여',t:now()};return}
+      const x=rnd()*.6+lv*.55;d.ach[k]={v:x>.95?'매우잘함':x>.62?'잘함':x>.38?'보통':'노력필요',t:now()};
+      const add=(label,star)=>{d.obs.push({id:uid(),sid,cid:c.id,w,item:lab(label),label,star:!!star,t:now()});used[label]=1};
+      let n=0;po.forEach(l=>{if(n<2&&rnd()<.3){add(l,rnd()<.12);n++}});
+      let hadNeg=false;ne.forEach(l=>{if(rnd()<(w<7?.32:.15)){add(l);hadNeg=true}});
+      if(hadNeg&&su.length&&rnd()<.75)add(su[Math.floor(rnd()*su.length)]);
+      late.forEach(l=>{if(w>=8&&rnd()<.4)add(l)});
+    });
+    const ks=Object.keys(used).slice(0,3);if(ks.length&&w!==last)d.weekly[c.id+'|'+w]=ks.map(lab);
+  }});
+  const memo=(sid,w,line,act,help,resp)=>{d.memo[sid.slice(0,2)+'|'+w+'|'+sid]={line,act:act||'',help:help||'',resp:resp||'',t:now()}};
+  memo('c1s3',4,'풀이를 멈춤 → 힌트 후 다른 방법으로 스스로 다시 시도함','투명 입체도형 2에서 선 긋기를 멈춤','앞에서 본 모양부터 그려 보라고 힌트','스스로 나머지 선을 찾아 완성');
+  memo('c1s5',6,'옆 친구와 장난, 자리 옮긴 뒤 집중함');
+  memo('c1s6',5,'측정 방법을 새로 생각해 내서 발표함');
+  memo('c1s0',10,'소마큐브 모든 모양을 가장 먼저 찾음');
+  memo('c2s1',9,'처음으로 손 들고 발표함');
+  memo('c2s3',3,'활동 중 친구와 떠들어 두 번 주의를 줌');
+  memo('c2s7',11,'정육면체 만드는 방법을 3가지 이상 찾아 친구에게 설명');
+  d.cur={c:'c1',w:last};d.sampleVer=2;
+
+  d.recent=['공간지각이 뛰어남','끝까지 포기하지 않음','발표를 매우 잘함','쉽게 포기함','활동 도중 집중이 흐트러짐'].map(lab);
   return d;
 }
 
 let D,saved=true;const hist=[];
 try{const raw=localStorage.getItem(KEY);D=raw?JSON.parse(raw):null}catch(e){D=null}
-if(!D||D.v!==1)D=makeSample();
+if(!D||D.v!==1||D.sampleVer!==2)D=makeSample();
 D.weeks.forEach(w=>delete w.scale);if(!D.lastLabel)D.lastLabel='참여';
 function save(){try{localStorage.setItem(KEY,JSON.stringify(D));$('#st').textContent='저장됨 ✓'}catch(e){$('#st').textContent='저장 안 됨'}}
 function snap(){hist.push(JSON.stringify(D));if(hist.length>40)hist.shift()}
