@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>콕콕평가</title>
-<meta name="claude:search" content="콕콕평가는 창의력수학교실 선생님이 수업 직후 반 전체의 출결, 주차별 성취도, 관찰 기록을 몇 번의 터치로 남기는 기록 앱입니다. 학생 한 명이 한 줄을 차지하는 출석부 형태이며, 아래쪽 시트에서 평가 항목을 골라 여러 학생에게 한꺼번에 기록합니다. 학급 출석부, 수업 관찰 기록장, 학생 평가 도우미와 비슷합니다.">
+<meta name="claude:search" content="콕콕평가는 창의력수학교실 선생님이 수업 직후 반 전체의 출결, 주차별 성취도, 관찰 기록을 몇 번의 터치로 남기는 기록 앱입니다. 학기 설정에서 총 주차와 주차별 활동명을 정할 수 있습니다. 학생 한 명이 한 줄을 차지하는 출석부 형태이며, 아래쪽 시트에서 평가 항목을 골라 여러 학생에게 한꺼번에 기록합니다. 학급 출석부, 수업 관찰 기록장, 학생 평가 도우미와 비슷합니다.">
 <meta name="theme-color" content="#1f4d3f">
 <style>
 /* VOICE: 쉬는 시간 15분 안에 끝내는 차분하고 빠른 도구
@@ -179,7 +179,7 @@ const now=()=>Date.now();
 
 function makeSample(){
   const d={v:1,semester:'2026 가을학기',classes:[],students:{},weeks:[],att:{},ach:{},obs:[],memo:{},weekly:{},items:[],recent:[],cur:{c:'c1',w:7}};
-  WEEKS0.forEach((t,i)=>d.weeks.push({n:i+1,title:t,scale:i===12?[['참여','참여']]:G4}));
+  WEEKS0.forEach((t,i)=>d.weeks.push({n:i+1,title:t}));d.lastLabel='참여';
   const pairs={};
   ITEMS0.forEach(([cat,pol,label,pk])=>{const id='i'+d.items.length;d.items.push({id,cat,pol,label,opp:null});if(pk){const [g,k]=pk.split('-');const base=g+'-'+k.slice(1);(pairs[base]=pairs[base]||{})[k[0]]=id}});
   Object.values(pairs).forEach(p=>{if(p.n&&p.p){d.items.find(x=>x.id===p.n).opp=p.p;d.items.find(x=>x.id===p.p).opp=p.n}});
@@ -197,6 +197,7 @@ function makeSample(){
 let D,saved=true;const hist=[];
 try{const raw=localStorage.getItem(KEY);D=raw?JSON.parse(raw):null}catch(e){D=null}
 if(!D||D.v!==1)D=makeSample();
+D.weeks.forEach(w=>delete w.scale);if(!D.lastLabel)D.lastLabel='참여';
 function save(){try{localStorage.setItem(KEY,JSON.stringify(D));$('#st').textContent='저장됨 ✓'}catch(e){$('#st').textContent='저장 안 됨'}}
 function snap(){hist.push(JSON.stringify(D));if(hist.length>40)hist.shift()}
 function commit(){save();render()}
@@ -204,6 +205,9 @@ function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');cl
 
 const cls=()=>D.classes.find(c=>c.id===D.cur.c);
 const wk=()=>D.weeks[D.cur.w-1];
+const isLast=()=>D.cur.w===D.weeks.length;
+const scale=()=>isLast()?[[D.lastLabel||'참여',D.lastLabel||'참여']]:G4;
+const wkName=()=>wk().title?`${D.cur.w}주차 · ${wk().title}`:`${D.cur.w}주차`;
 const K=sid=>D.cur.c+'|'+D.cur.w+'|'+sid;
 const itm=id=>D.items.find(x=>x.id===id);
 const obsOf=(sid,w=D.cur.w)=>D.obs.filter(o=>o.sid===sid&&o.cid===D.cur.c&&o.w===w&&!o.del);
@@ -213,8 +217,8 @@ const achOf=sid=>(D.ach[K(sid)]||{}).v||'';
 function render(){
   $('#sem').textContent=D.semester;
   $('#seg').innerHTML=D.classes.map(c=>`<button data-c="${esc(c.id)}" class="${c.id===D.cur.c?'on':''}">${esc(c.name)}</button>`).join('');
-  $('#wkl').innerHTML=`<small>${D.cur.w}주차</small><span>${esc(wk().title)}</span>`;
-  const c=cls(),sc=wk().scale;
+  $('#wkl').innerHTML=wk().title?`<small>${D.cur.w}주차${isLast()?' · 마지막 주':''}</small><span>${esc(wk().title)}</span>`:`<small>${isLast()?'마지막 주':'&nbsp;'}</small><span>${D.cur.w}주차</span>`;
+  const c=cls(),sc=scale();
   const pres=c.roster.filter(s=>attOf(s)==='p');
   const done=pres.filter(s=>achOf(s)).length;
   const oc=c.roster.reduce((n,s)=>n+obsOf(s).length,0);
@@ -286,7 +290,7 @@ function openObs(sid){
   open(function draw(){
     const ob=obsOf(sid),on=id=>ob.some(o=>o.item===id),k=K(sid),m=D.memo[k]||{};
     const rec=D.recent.filter(i=>itm(i)&&!itm(i).hide).slice(0,5);
-    pn.innerHTML=`<div class="grab"></div><div class="pt"><h2>${esc(D.students[sid].name)}</h2><small>${D.cur.w}주차 · ${esc(wk().title)}</small></div>
+    pn.innerHTML=`<div class="grab"></div><div class="pt"><h2>${esc(D.students[sid].name)}</h2><small>${esc(wkName())}</small></div>
       ${rec.length?`<div class="sec">최근에 쓴 항목</div><div class="chips">${rec.map(i=>{const x=itm(i);return `<button class="chip ${x.pol} ${on(i)?'on':''}" data-it="${i}">${esc(x.label)}</button>`}).join('')}</div>`:''}
       ${tabs(obsTab)}${chipList(obsTab,on,id=>(ob.find(o=>o.item===id)||{}).star)}
       ${obsTab==='my'?myForm():''}
@@ -308,13 +312,13 @@ function openObs(sid){
 
 /* 성취도 일괄 */
 function openBulk(){
-  const sc=wk().scale;let g=sc.length===1?sc[0][0]:null;let picked=null;
+  const sc=scale();let g=sc.length===1?sc[0][0]:null;let picked=null;
   open(function draw(){
     const c=cls(),pres=c.roster.filter(s=>attOf(s)==='p');
     const empty=pres.filter(s=>!achOf(s)),filled=pres.filter(s=>achOf(s));
     if(!picked)picked=new Set(empty);
     const nm=s=>esc(D.students[s].name);
-    pn.innerHTML=`<div class="grab"></div><div class="pt"><h2>성취도 일괄 적용</h2><small>${D.cur.w}주차 · ${esc(c.name)}</small></div>
+    pn.innerHTML=`<div class="grab"></div><div class="pt"><h2>성취도 일괄 적용</h2><small>${esc(wkName())} · ${esc(c.name)}</small></div>
       ${pres.length?'':`<p class="note">먼저 출결을 입력해 주세요. 출석한 학생에게만 적용돼요.</p>`}
       <div class="grades" style="${sc.length===1?'grid-template-columns:1fr':''}">${sc.map(x=>`<button data-g="${esc(x[0])}" class="${g===x[0]?'on':''}">${esc(x[0])}</button>`).join('')}</div>
       <div class="sec">적용 대상 · 미입력 ${empty.length}명</div>
@@ -368,14 +372,43 @@ function openWeekly(){
 }
 $('#wbtn').onclick=openWeekly;$('#ext').onclick=openWeekly;
 
+
+/* 학기 설정: 총 주차, 활동명(선택), 마지막 주 선택지 */
+function openSettings(){
+  let n=D.weeks.length,titles=D.weeks.map(w=>w.title||''),sem=D.semester,last=D.lastLabel||'참여';
+  open(function draw(){
+    while(titles.length<n)titles.push('');
+    pn.innerHTML=`<div class="grab"></div><div class="pt"><h2>학기 설정</h2></div>
+      <label class="fld">학기 이름<input id="sn" value="${esc(sem)}" maxlength="30" placeholder="2027 봄학기"></label>
+      <div class="fld">이번 학기는 몇 주차까지인가요?
+        <div style="display:flex;align-items:center;gap:10px;margin-top:6px"><button class="bb" style="width:48px" data-n="-1" aria-label="한 주 줄이기">−</button><b style="font-size:22px;min-width:64px;text-align:center">${n}주</b><button class="bb" style="width:48px" data-n="1" aria-label="한 주 늘리기">+</button></div></div>
+      <label class="fld">마지막 주(평가표 배부 주) 선택지 이름<input id="ll" value="${esc(last)}" maxlength="10" placeholder="참여"></label>
+      <p class="note">마지막 주에는 이 선택지 하나만 나와요. 나머지 주는 노력필요·보통·잘함·매우잘함 4단계예요.</p>
+      <div class="sec">주차별 활동명 (선택)</div>
+      <p class="note" style="margin-top:0">비워 두면 주차 번호로만 표시돼요.</p>
+      ${Array.from({length:n},(_,i)=>`<label class="fld" style="margin-top:8px">${i+1}주차${i===n-1?' · 마지막 주':''}<input data-ti="${i}" value="${esc(titles[i])}" maxlength="30" placeholder="활동명 (선택)"></label>`).join('')}
+      <p class="note">주차를 줄여도 그 주차의 기록은 지워지지 않고, 다시 늘리면 다시 보여요.</p>
+      <div class="act"><button data-x="1">취소</button><button class="pri" data-sv="1">저장</button></div>`;
+    const grab=()=>{sem=pn.querySelector('#sn').value;last=pn.querySelector('#ll').value;pn.querySelectorAll('[data-ti]').forEach(i=>titles[+i.dataset.ti]=i.value)};
+    pn.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{grab();n=Math.min(30,Math.max(1,n+(+b.dataset.n)));draw()});
+    pn.querySelector('[data-x]').onclick=close;
+    pn.querySelector('[data-sv]').onclick=()=>{grab();snap();
+      D.semester=sem.trim()||'이번 학기';D.lastLabel=last.trim()||'참여';
+      D.weeks=Array.from({length:n},(_,i)=>({n:i+1,title:(titles[i]||'').trim()}));
+      if(D.cur.w>n)D.cur.w=n;save();close();toast(`${n}주 학기로 저장했어요`)};
+  });
+}
+
 /* 메뉴 */
 $('#menu').onclick=()=>open(function draw(){
   pn.innerHTML=`<div class="grab"></div><div class="pt"><h2>메뉴</h2></div>
-    <p class="note">세이브 파일 보내기·불러오기, 학기 말 검토, 학기·명단 설정은 다음 단계에서 붙어요.</p>
+    <div class="act" style="margin-top:4px"><button class="pri" data-set="1">학기 설정 (주차·활동명)</button></div>
+    <p class="note">세이브 파일 보내기·불러오기, 학기 말 검토, 반·명단 설정은 다음 단계에서 붙어요.</p>
     <div class="card"><div class="ch"><b>가상 데이터로 초기화</b></div><p class="note">지금까지 입력한 미리보기 기록을 지우고 처음 상태로 돌려요.</p>
     <div class="act"><button class="warn" data-reset="1">초기화</button></div></div>
     <div class="act"><button data-x="1">닫기</button></div>`;
   pn.querySelector('[data-x]').onclick=close;
+  pn.querySelector('[data-set]').onclick=openSettings;
   pn.querySelector('[data-reset]').onclick=e=>{const b=e.currentTarget;if(b.dataset.sure){snap();D=makeSample();save();close();toast('가상 데이터로 초기화했어요 · ↶로 되돌릴 수 있어요')}else{b.dataset.sure=1;b.textContent='한 번 더 누르면 초기화'}};
 });
 
