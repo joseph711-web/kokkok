@@ -469,13 +469,13 @@ const RULES=`[작성 규칙]
 [문체 예시]
 발표에서는 다소 소극적인 모습을 보이기도 하였으나, 수업에는 높은 집중도로 참여하는 학생입니다. 대부분의 활동에서 높은 성취를 보였으며, 특히 논리적 추론과 도형에 대한 이해가 필요한 활동에서 강점이 돋보였습니다.
 학기 초에는 수업 참여에 조심스러운 모습을 보였으나, 수업이 거듭되면서 점차 적극적으로 참여하였습니다. 어려운 문제를 만나도 끝까지 고민하며 해결을 시도하는 끈기가 돋보였습니다.`;
-function stuBlock(cid,sid,no){
+function stuBlock(cid,sid,no,wn){
   const all=agg(cid,sid),f=(D.final||{})[cid+'|'+sid]||{};
   const fmt=e=>`${e.label}(${e.weeks.length}회${e.star?', 특히 돋보임':''})`;
   const grp=p=>all.filter(e=>e.pol===p&&!(itm(e.item)||{}).say).map(fmt).join(', ');
   const says=all.filter(e=>(itm(e.item)||{}).say).map(e=>itm(e.item).say);
   const memos=D.weeks.map((w,i)=>{const m=D.memo[cid+'|'+(i+1)+'|'+sid];return m?[m.line,m.act,m.help,m.resp].filter(Boolean).join(' / '):''}).filter(Boolean);
-  const L=[`학생 ${no}`];
+  const L=[`학생 ${no}${wn?` (${D.students[sid].name})`:''}`];
   if(!all.length&&!memos.length)L.push('- 기록 없음');
   if(grp('pos'))L.push('- 잘한 점: '+grp('pos'));
   if(grp('neg'))L.push('- 도움 필요: '+grp('neg'));
@@ -485,7 +485,7 @@ function stuBlock(cid,sid,no){
   if(f.text)L.push('- 현재 초안: '+f.text);
   return L.join('\n');
 }
-function makePrompt(cid,sids){
+function makePrompt(cid,sids,wn){
   const many=sids.length>1;
   return `초등학교 창의력수학교실 선생님의 학기 말 종합 평가 작성을 도와주세요.
 아래 학생별 관찰 기록만 근거로 ${many?'학생마다 ':''}종합 평가 한 문단을 써 주세요.
@@ -497,9 +497,13 @@ ${many?'학생 1: (문단)\n학생 2: (문단)\n…':'학생 1: (문단)'}
 다른 설명 없이 이 형식으로만 답해 주세요. 기록이 없는 학생은 '학생 n: 기록 없음'이라고만 써 주세요.
 
 [학생별 기록]
-${sids.map((s,i)=>stuBlock(cid,s,i+1)).join('\n\n')}`;
+${sids.map((s,i)=>stuBlock(cid,s,i+1,wn)).join('\n\n')}`;
 }
-let rvSid=null,rvDraft='',rvMode='',rvPrompt='';
+let rvSid=null,rvDraft='',rvMode='',rvPrompt='',rvName=null;
+function nameAsk(){return `<div class="card"><div class="ch"><b>학생 이름을 프롬프트에 넣을까요?</b></div>
+  <p class="note">이 프롬프트는 ChatGPT, Claude, Gemini 같은 외부 AI 서비스에 붙여 넣게 됩니다. 학생 이름은 아이들의 개인정보이고, AI 서비스에 따라 대화 내용이 저장되거나 서비스 개선에 쓰일 수 있어요. 그래서 넣을지 직접 정하시도록 매번 물어봐요. 학원이나 학교의 개인정보 기준이 있다면 그에 따라 골라 주세요.</p>
+  <p class="note"><b>이름 없이</b>: 명단 순서대로 '학생 1', '학생 2'처럼 번호로만 표시돼요. AI 답을 [AI 결과 붙여넣기]에 넣으면 번호대로 각 학생에게 들어가요.<br><b>이름 포함</b>: '학생 1 (김가온)'처럼 번호 옆에 이름이 붙어 AI 답을 읽고 확인하기 쉬워요. 평가 문장 자체에는 이름을 쓰지 말라고 AI에게 안내돼요.</p>
+  <div class="act"><button class="pri" data-nm="no">이름 없이 만들기</button><button data-nm="yes">이름 포함해서 만들기</button></div></div>`}
 
 function panel(c){
   if(!rvMode)return '';
@@ -508,8 +512,9 @@ function panel(c){
   if(rvMode==='bulk')return `<div class="card"><div class="ch"><b>전체 초안 만들기</b></div>
     <p class="note">미작성 ${n.e}명 · 작성 중 ${n.w}명 · 확정 ${n.l}명. 확정한 학생은 건드리지 않아요. 만든 뒤 ↶로 한 번에 되돌릴 수 있어요.</p>
     <div class="act"><button class="pri" data-bk="e">미작성 ${n.e}명만 만들기</button><button data-bk="w">작성 중까지 새로 (${n.e+n.w}명)</button></div></div>`;
-  if(rvMode==='prompt')return `<div class="card"><div class="ch"><b>AI에게 보낼 프롬프트</b><span class="pill sup">이름 없이 '학생 1, 2…'</span></div>
-    <p class="note">ChatGPT, Claude, Gemini 같은 AI에 붙여 넣으세요. 학생 이름은 들어가지 않고 명단 순서대로 번호만 붙어요. AI 답을 복사해 [AI 결과 붙여넣기]에 넣으면 학생별 초안으로 들어가요.</p>
+  if(rvMode==='prompt'&&!rvName)return nameAsk();
+  if(rvMode==='prompt')return `<div class="card"><div class="ch"><b>AI에게 보낼 프롬프트</b><span class="pill ${rvName==='yes'?'neg':'sup'}">${rvName==='yes'?'이름 포함':"이름 없이 '학생 1, 2…'"}</span></div>
+    <p class="note">AI에 붙여 넣으세요. AI 답을 복사해 [AI 결과 붙여넣기]에 넣으면 학생별 초안으로 들어가요. <button class="lnk" data-rn="1" style="padding:0">이름 포함 여부 다시 고르기</button></p>
     <textarea id="pt" readonly style="width:100%;height:180px;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px;font:inherit;font-size:13px">${esc(rvPrompt)}</textarea>
     <div class="act"><button class="pri" data-cpp="1">프롬프트 복사</button></div></div>`;
   if(rvMode==='paste')return `<div class="card"><div class="ch"><b>AI 결과 붙여넣기</b></div>
@@ -519,7 +524,12 @@ function panel(c){
   return '';
 }
 function parseAI(t){const r={};let cur=null;t.split(/\r?\n/).forEach(line=>{const m=line.match(/^\s*[*#\-]*\s*학생\s*(\d+)\s*\**\s*[:：.)\]]\s*\**\s*(.*)$/);if(m){cur=+m[1];r[cur]=m[2].trim()}else if(cur&&line.trim())r[cur]=(r[cur]+' '+line.trim()).trim()});return r}
+function bindNames(sids,cid,draw){
+  pn.querySelectorAll('[data-nm]').forEach(b=>b.onclick=()=>{rvName=b.dataset.nm;rvPrompt=makePrompt(cid,sids,rvName==='yes');draw()});
+  const rn=pn.querySelector('[data-rn]');if(rn)rn.onclick=()=>{rvName=null;rvPrompt='';draw()};
+}
 function bindPanel(c,draw){
+  bindNames(c.roster,c.id,draw);
   pn.querySelectorAll('[data-bk]').forEach(b=>b.onclick=()=>{const all=b.dataset.bk==='w';let made=0,none=0;snap();
     c.roster.forEach(s=>{const k=c.id+'|'+s,f=D.final[k];if(f&&f.locked)return;if(f&&f.text&&!all)return;const t=gen(c.id,s);if(!t){none++;return}D.final[k]={text:t,locked:false,t:now()};made++});
     save();rvMode='';draw();toast(`${made}명 초안을 만들었어요${none?` · 기록이 없는 ${none}명은 비워 뒀어요`:''}`)});
@@ -542,7 +552,7 @@ function openReview(){
           return `<button class="card" data-rs="${s}" style="width:100%;text-align:left;display:flex;align-items:center;gap:10px"><b style="flex:1;font-size:16px">${esc(D.students[s].name)}</b><span class="note" style="margin:0">출석 ${p} · 결석 ${a} · 관찰 ${n}</span><span class="pill ${f&&f.locked?'pos':f&&f.text?'sup':'neg'}">${f&&f.locked?'확정':f&&f.text?'작성 중':'미작성'}</span></button>`}).join('')}
         <div class="act"><button data-x="1">닫기</button></div>`;
       pn.querySelectorAll('[data-rs]').forEach(b=>b.onclick=()=>{rvSid=b.dataset.rs;rvDraft='';rvMode='';draw();pn.scrollTop=0});
-      pn.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{rvMode=rvMode===b.dataset.m?'':b.dataset.m;if(rvMode==='prompt')rvPrompt=makePrompt(c.id,c.roster);draw()});
+      pn.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{rvMode=rvMode===b.dataset.m?'':b.dataset.m;rvName=null;rvPrompt='';draw()});
       bindPanel(c,draw);
       pn.querySelector('[data-x]').onclick=close;return;
     }
@@ -562,10 +572,11 @@ function openReview(){
       <div class="sec">종합 평가 ${f.locked?'<span class="pill pos">확정</span>':''}</div>
       <textarea id="ft" ${f.locked?'readonly':''} style="width:100%;min-height:150px;border-radius:12px;border:1px solid var(--line);background:${f.locked?'var(--bg)':'var(--card)'};color:var(--ink);padding:12px;font:inherit;font-size:16px;line-height:1.6" placeholder="[초안 만들기]를 누르면 관찰 기록만으로 문장이 만들어져요.">${esc(f.text)}</textarea>
       <p class="note" id="fc">${f.text.length}자 · 관찰로 기록한 내용만 문장으로 만들어요. 꼭 읽고 고쳐 주세요.</p>
-      ${rvPrompt&&rvMode==='one'?`<div class="card"><div class="ch"><b>이 학생 AI 프롬프트</b></div><textarea id="pt" readonly style="width:100%;height:150px;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px;font:inherit;font-size:13px">${esc(rvPrompt)}</textarea><p class="note">AI 답에서 '학생 1:' 뒤의 문단만 위 칸에 붙여 넣고 고치세요.</p></div>`:''}
+      ${rvMode==='one'&&!rvName?nameAsk():''}
+      ${rvPrompt&&rvMode==='one'?`<div class="card"><div class="ch"><b>이 학생 AI 프롬프트</b><span class="pill ${rvName==='yes'?'neg':'sup'}">${rvName==='yes'?'이름 포함':'이름 없이'}</span></div><textarea id="pt" readonly style="width:100%;height:150px;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px;font:inherit;font-size:13px">${esc(rvPrompt)}</textarea><p class="note">AI 답에서 '학생 1:' 뒤의 문단만 위 종합 평가 칸에 붙여 넣고 고치세요. <button class="lnk" data-rn="1" style="padding:0">이름 포함 여부 다시 고르기</button></p><div class="act"><button class="pri" data-cpo="1">프롬프트 복사</button></div></div>`:''}
       ${rvDraft?`<div class="card"><div class="ch"><b>새 초안</b><span class="pill sup">확정본은 그대로</span></div><p style="font-size:15px;margin:6px 0">${esc(rvDraft)}</p><div class="act"><button data-cpd="1">새 초안 복사</button></div></div>`:''}
       <div class="act">${f.locked?`<button data-un="1">확정 풀기</button><button data-gen="1">새 초안 보기</button><button class="pri" data-cp="1">복사</button>`:`<button data-gen="1">초안 만들기</button><button data-lock="1">확정</button><button class="pri" data-cp="1">복사</button>`}</div>
-      <div class="act" style="margin-top:8px"><button data-ai="1">이 학생 AI 프롬프트 복사</button></div>`;
+      <div class="act" style="margin-top:8px"><button data-ai="1">이 학생 AI 프롬프트</button></div>`;
     const ta=pn.querySelector('#ft');
     const keep=()=>{if(f.locked)return;const v=ta.value;if(v!==(D.final[fk]||{}).text){snap();D.final[fk]={text:v,locked:false,t:now()};save()}};
     ta.oninput=()=>{pn.querySelector('#fc').firstChild.textContent=ta.value.length+'자 · 관찰로 기록한 내용만 문장으로 만들어요. 꼭 읽고 고쳐 주세요.'};
@@ -579,7 +590,9 @@ function openReview(){
     const un=pn.querySelector('[data-un]');if(un)un.onclick=()=>{snap();D.final[fk]={...f,locked:false,t:now()};save();rvDraft='';draw()};
     pn.querySelector('[data-cp]').onclick=()=>{keep();copyText(ta.value,ta)};
     const cpd=pn.querySelector('[data-cpd]');if(cpd)cpd.onclick=()=>copyText(rvDraft);
-    pn.querySelector('[data-ai]').onclick=()=>{keep();rvPrompt=makePrompt(c.id,[s]);rvMode='one';draw();copyText(rvPrompt,pn.querySelector('#pt'))};
+    pn.querySelector('[data-ai]').onclick=()=>{keep();rvMode=rvMode==='one'?'':'one';rvName=null;rvPrompt='';draw()};
+    bindNames([s],c.id,draw);
+    const cpo=pn.querySelector('[data-cpo]');if(cpo)cpo.onclick=()=>copyText(rvPrompt,pn.querySelector('#pt'));
   });
 }
 
