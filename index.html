@@ -418,19 +418,12 @@ function gen(cid,sid){
   const pos=all.filter(e=>e.pol==='pos'&&!SPECIAL.includes(e.label)).sort((a,b)=>(b.label==='밝고 적극적으로 참여함')-(a.label==='밝고 적극적으로 참여함'));
   const neg=all.filter(e=>e.pol==='neg'),sup=all.filter(e=>e.pol==='sup');
   const used=new Set();
-  const freq=(e,i)=>{if(e.label==='밝고 적극적으로 참여함')return e.weeks.length>=3?'매 수업 ':'';let a=e.weeks.length>=3?'꾸준히 ':e.weeks.length===2?'여러 활동에서 ':'';if(a&&used.has(a))a=a==='꾸준히 '?'늘 ':'여러 차례 ';if(a){used.add(a);return a}return (wt(e.weeks[0])?`${i===0&&e.star?'특히 ':''}${wt(e.weeks[0])} 활동에서 `:(e.star&&i===0?'특히 ':''))};
+  const freq=(e,i)=>{if(e.label==='밝고 적극적으로 참여함')return e.weeks.length>=3?'매 수업 ':'';let a=e.weeks.length>=3?'꾸준히 ':e.weeks.length===2?'여러 활동에서 ':'';if(a&&used.has(a))a=a==='꾸준히 '?'늘 ':'여러 차례 ';if(a){used.add(a);return a}if(e.star&&!used.has('특히')){used.add('특히');return '특히 '}return ''};
   const stem=e=>STEM[e.label]||`'${e.label}' 모습을 보였`;
   const out=[];
   const cl=pos.slice(0,3).map((e,i)=>freq(e,i)+stem(e));
   if(cl.length>=2)out.push(`${cl[0]}으며, ${cl[1]}습니다.`);else if(cl.length)out.push(`${cl[0]}습니다.`);
   if(cl[2])out.push(`${cl[2]}습니다.`);
-  const last=D.weeks.length;const g=[];
-  for(let w=1;w<last;w++){const k=cid+'|'+w+'|'+sid;if((D.att[k]||{}).v==='p'&&(D.ach[k]||{}).v)g.push([w,D.ach[k].v])}
-  if(g.length>=3){const top=g.filter(x=>x[1]==='매우잘함'),good=g.filter(x=>x[1]==='잘함'||x[1]==='매우잘함');
-    const tt=top.map(x=>wt(x[0])).filter(Boolean).slice(0,3);
-    if(top.length/g.length>=.5)out.push(`대부분의 활동에서 높은 성취를 보였${tt.length?`으며, 특히 ${tt.join(', ')} 활동에서 우수한 성취를 거두었`:''}습니다.`);
-    else if(good.length/g.length>=.7)out.push(`대부분의 활동을 안정적으로 해결하였${tt.length?`으며, 특히 ${tt.join(', ')} 활동에서 높은 성취를 거두었`:''}습니다.`);
-    else if(tt.length)out.push(`특히 ${tt.join(', ')} 활동에서 높은 성취를 거두었습니다.`);}
   if(neg.length){const n=neg[0],np=NEGP[n.label]||`'${n.label}'(으)로 기록된 모습`;
     if(sup.length){out.push(`${np}이 있어, ${SUPP[sup[0].label]||`'${sup[0].label}' 방식으로`} 지도하였습니다.`);if(has('힌트 후 스스로 다시 시도함'))out.push('이후 스스로 다시 시도하는 모습을 보였습니다.')}
     else out.push(`${np}을 보이기도 하였습니다.`)}
@@ -471,13 +464,13 @@ function openReview(){
       <div class="sec">그 밖의 기록 (수학 능력·지도 등)</div><div>${other.length?other.map(x=>`<span class="pill ${x.pol}" style="display:inline-block;margin:2px 4px 2px 0">${x.star?'★ ':''}${esc(x.label)} · ${x.weeks.join('·')}주</span>`).join(''):'<span class="note">기록 없음</span>'}</div>
       ${memos?`<div class="sec">메모</div><ul style="margin:0;padding-left:18px;font-size:14px">${memos}</ul>`:''}
       <div class="sec">종합 평가 ${f.locked?'<span class="pill pos">확정</span>':''}</div>
-      <textarea id="ft" ${f.locked?'readonly':''} style="width:100%;min-height:150px;border-radius:12px;border:1px solid var(--line);background:${f.locked?'var(--bg)':'var(--card)'};color:var(--ink);padding:12px;font:inherit;font-size:16px;line-height:1.6" placeholder="[초안 만들기]를 누르면 기록을 바탕으로 문장이 만들어져요.">${esc(f.text)}</textarea>
-      <p class="note" id="fc">${f.text.length}자 · 기록에 없는 내용은 만들지 않아요. 꼭 읽고 고쳐 주세요.</p>
+      <textarea id="ft" ${f.locked?'readonly':''} style="width:100%;min-height:150px;border-radius:12px;border:1px solid var(--line);background:${f.locked?'var(--bg)':'var(--card)'};color:var(--ink);padding:12px;font:inherit;font-size:16px;line-height:1.6" placeholder="[초안 만들기]를 누르면 관찰 기록만으로 문장이 만들어져요.">${esc(f.text)}</textarea>
+      <p class="note" id="fc">${f.text.length}자 · 관찰로 기록한 내용만 문장으로 만들어요. 꼭 읽고 고쳐 주세요.</p>
       ${rvDraft?`<div class="card"><div class="ch"><b>새 초안</b><span class="pill sup">확정본은 그대로</span></div><p style="font-size:15px;margin:6px 0">${esc(rvDraft)}</p><div class="act"><button data-cpd="1">새 초안 복사</button></div></div>`:''}
       <div class="act">${f.locked?`<button data-un="1">확정 풀기</button><button data-gen="1">새 초안 보기</button><button class="pri" data-cp="1">복사</button>`:`<button data-gen="1">초안 만들기</button><button data-lock="1">확정</button><button class="pri" data-cp="1">복사</button>`}</div>`;
     const ta=pn.querySelector('#ft');
     const keep=()=>{if(f.locked)return;const v=ta.value;if(v!==(D.final[fk]||{}).text){snap();D.final[fk]={text:v,locked:false,t:now()};save()}};
-    ta.oninput=()=>{pn.querySelector('#fc').firstChild.textContent=ta.value.length+'자 · 기록에 없는 내용은 만들지 않아요. 꼭 읽고 고쳐 주세요.'};
+    ta.oninput=()=>{pn.querySelector('#fc').firstChild.textContent=ta.value.length+'자 · 관찰로 기록한 내용만 문장으로 만들어요. 꼭 읽고 고쳐 주세요.'};
     ta.onblur=keep;
     pn.querySelector('[data-back]').onclick=()=>{keep();rvSid=null;draw()};
     pn.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{keep();const n=c.roster[idx+(+b.dataset.mv)];if(n){rvSid=n;rvDraft='';draw();pn.scrollTop=0}});
