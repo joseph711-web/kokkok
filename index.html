@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>콕콕평가</title>
-<meta name="claude:search" content="콕콕평가는 창의력수학교실 선생님이 수업 직후 반 전체의 출결, 주차별 성취도, 관찰 기록을 몇 번의 터치로 남기는 기록 앱입니다. 학기 설정에서 총 주차와 주차별 활동명을 정할 수 있습니다. 학생 한 명이 한 줄을 차지하는 출석부 형태이며, 아래쪽 시트에서 평가 항목을 골라 여러 학생에게 한꺼번에 기록합니다. 학급 출석부, 수업 관찰 기록장, 학생 평가 도우미와 비슷합니다.">
+<meta name="claude:search" content="콕콕평가는 창의력수학교실 선생님이 수업 직후 반 전체의 출결, 주차별 성취도, 관찰 기록을 몇 번의 터치로 남기는 기록 앱입니다. 학기 설정에서 총 주차와 주차별 활동명을 정하고, 학기 말에는 학생별 근거를 모아 종합 평가 초안을 만들어 복사합니다. 학생 한 명이 한 줄을 차지하는 출석부 형태이며, 아래쪽 시트에서 평가 항목을 골라 여러 학생에게 한꺼번에 기록합니다. 학급 출석부, 수업 관찰 기록장, 학생 평가 도우미와 비슷합니다.">
 <meta name="theme-color" content="#1f4d3f">
 <style>
 /* VOICE: 쉬는 시간 15분 안에 끝내는 차분하고 빠른 도구
@@ -188,7 +188,7 @@ function makeSample(){
   const lab=t=>d.items.find(x=>x.label===t).id;
   d.classes.forEach(c=>{for(let w=1;w<=6;w++){c.roster.forEach(sid=>{const k=c.id+'|'+w+'|'+sid;const ab=rnd()<.08;d.att[k]={v:ab?'a':'p',t:now()};if(!ab)d.ach[k]={v:G4[rnd()<.15?1:rnd()<.6?2:3][0],t:now()}})}});
   const add=(sid,w,label,star)=>{const cid=sid.slice(0,2);d.obs.push({id:uid(),sid,cid,w,item:lab(label),label,star:!!star,t:now()})};
-  add('c1s0',3,'공간지각이 뛰어남',true);add('c1s0',6,'공간지각이 뛰어남');add('c1s1',5,'여러 가지 답을 찾음');add('c1s3',4,'쉽게 포기함');add('c1s3',4,'힌트를 제공함');add('c1s3',6,'끝까지 포기하지 않음');add('c1s8',1,'발표를 매우 잘함');add('c1s4',2,'집중도가 뛰어남');
+  add('c1s0',3,'공간지각이 뛰어남',true);add('c1s0',6,'공간지각이 뛰어남');add('c1s1',5,'여러 가지 답을 찾음');add('c1s3',4,'쉽게 포기함');add('c1s3',4,'힌트를 제공함');add('c1s3',6,'끝까지 포기하지 않음');add('c1s8',1,'발표를 매우 잘함');add('c1s4',2,'집중도가 뛰어남');add('c1s0',1,'밝고 적극적으로 참여함');add('c1s0',4,'밝고 적극적으로 참여함');add('c1s0',2,'집중도가 뛰어남');add('c1s0',5,'집중도가 뛰어남');add('c1s0',3,'자기 전략을 논리적으로 설명함');add('c1s0',6,'친구들과 다른 독특한 답·작품을 만듦',true);add('c1s3',5,'힌트 후 스스로 다시 시도함');add('c1s3',2,'친구와 잘 협력함');add('c1s3',6,'학기 초보다 점차 적극적으로 참여함');
   d.weekly['c1|3']=[lab('공간지각이 뛰어남'),lab('발표를 매우 잘함')];
   d.recent=[lab('공간지각이 뛰어남'),lab('끝까지 포기하지 않음'),lab('발표를 매우 잘함'),lab('쉽게 포기함')];
   return d;
@@ -399,16 +399,110 @@ function openSettings(){
   });
 }
 
+
+/* 학기 말 검토 */
+const OFFG=[['수업태도',['발표하기','집중하기','협동하기']],['수학적 성향',['자신감','융통성','호기심','문제해결의지']],['창의력',['유창성','독창성']]];
+const OFFMAP={'발표를 매우 잘함':'발표하기','자기 전략을 논리적으로 설명함':'발표하기','발표를 어려워함':'발표하기','답은 찾지만 과정 설명을 어려워함':'발표하기','집중도가 뛰어남':'집중하기','교구를 정교하게 다룸':'집중하기','활동 도중 집중이 흐트러짐':'집중하기','서둘러 만들어 교구·그림이 부정확함':'집중하기','친구와 잘 협력함':'협동하기','조별 활동 참여가 적음':'협동하기','어려운 과제에 자신 있게 도전함':'자신감','시작을 망설임':'자신감','막히면 다른 방법으로 바꿔 시도함':'융통성','한 가지 방법만 고집함':'융통성','새 문제에 흥미와 질문이 많음':'호기심','예상하고 직접 확인해 봄':'호기심','끝까지 포기하지 않음':'문제해결의지','쉽게 포기함':'문제해결의지','힌트가 있어야 다음 단계로 나아감':'문제해결의지','힌트 후 스스로 다시 시도함':'문제해결의지','여러 가지 답을 찾음':'유창성','답 하나를 찾으면 멈춤':'유창성','친구들과 다른 독특한 답·작품을 만듦':'독창성','좋은 문제를 만듦':'독창성','예시를 그대로 따라 만듦':'독창성'};
+const STEM={'발표를 매우 잘함':'자신의 생각을 자신 있게 발표하였','자기 전략을 논리적으로 설명함':'자신의 해결 전략을 논리적으로 설명하였','집중도가 뛰어남':'높은 집중력을 보였','교구를 정교하게 다룸':'교구를 꼼꼼하고 정교하게 다루었','친구와 잘 협력함':'친구들과 잘 협력하였','밝고 적극적으로 참여함':'밝고 적극적인 태도로 수업에 참여하였','어려운 과제에 자신 있게 도전함':'어려운 과제에도 자신 있게 도전하였','막히면 다른 방법으로 바꿔 시도함':'처음 방법이 막히면 다른 방법으로 바꾸어 시도하였','새 문제에 흥미와 질문이 많음':'새로운 문제에 흥미를 보이며 적극적으로 질문하였','예상하고 직접 확인해 봄':'결과를 먼저 예상하고 직접 확인해 보았','끝까지 포기하지 않음':'어려운 문제도 끝까지 포기하지 않고 해결을 시도하였','여러 가지 답을 찾음':'여러 가지 답을 찾는 활동에 적극적으로 참여하였','친구들과 다른 독특한 답·작품을 만듦':'친구들과 다른 독특한 답을 찾아내었','좋은 문제를 만듦':'문제 만들기 활동에서 좋은 문제를 만들었','도형 이해가 높음':'도형에 대한 높은 이해를 보였','공간지각이 뛰어남':'뛰어난 공간 감각을 보였','논리적으로 추론함':'조건을 바탕으로 논리적으로 추론하였','계산이 정확함':'정확하게 계산하였','전략(규칙)을 찾아 적용(일반화)함':'규칙을 찾아 다른 문제에 적용하였','경우를 빠짐없이 나누어 따짐':'여러 경우를 빠짐없이 나누어 따져 보았','답이 조건에 맞는지 스스로 확인함':'답이 조건에 맞는지 스스로 확인하였'};
+const NEGP={'발표를 어려워함':'발표에는 다소 조심스러운 모습','답은 찾지만 과정 설명을 어려워함':'답을 찾은 과정을 설명하는 데 어려움을 보이는 모습','활동 도중 집중이 흐트러짐':'활동 도중 집중이 흐트러지는 모습','서둘러 만들어 교구·그림이 부정확함':'서둘러 만들어 교구나 그림이 부정확해지는 모습','조별 활동 참여가 적음':'조별 활동에서 참여가 적은 모습','시작을 망설임':'과제를 시작할 때 망설이는 모습','한 가지 방법만 고집함':'한 가지 방법만 고집하는 모습','힌트가 있어야 다음 단계로 나아감':'힌트가 있어야 다음 단계로 나아가는 모습','쉽게 포기함':'어려워지면 풀이를 멈추려는 모습','답 하나를 찾으면 멈춤':'답을 하나 찾으면 더 찾지 않는 모습','예시를 그대로 따라 만듦':'예시를 그대로 따라 만드는 모습','도형 이해에 도움이 필요함':'도형의 성질을 이해하는 데 도움이 필요한 모습','입체 구성을 어려워함':'입체를 구성하는 활동을 어려워하는 모습','조건을 놓침':'문제의 조건을 놓치는 모습','계산 실수가 잦음':'계산 실수가 나오는 모습'};
+const SUPP={'힌트를 제공함':'힌트를 주어 다음 방법을 스스로 생각해 볼 수 있도록','격려함':'격려하여 다시 도전할 수 있도록','다시 과제에 집중하도록 안내함':'다시 과제에 집중할 수 있도록'};
+const SPECIAL=['학기 초보다 점차 적극적으로 참여함','힌트 후 스스로 다시 시도함'];
+function agg(cid,sid){
+  const m={};
+  D.obs.filter(o=>o.cid===cid&&o.sid===sid&&!o.del).forEach(o=>{const it=itm(o.item);const e=m[o.label]=m[o.label]||{label:o.label,pol:it?it.pol:'pos',weeks:[],star:false};if(!e.weeks.includes(o.w))e.weeks.push(o.w);if(o.star)e.star=true});
+  return Object.values(m).map(e=>(e.weeks.sort((a,b)=>a-b),e)).sort((a,b)=>(b.star-a.star)||(b.weeks.length-a.weeks.length));
+}
+const wt=w=>(D.weeks[w-1]||{}).title||'';
+function gen(cid,sid){
+  const all=agg(cid,sid),has=l=>all.find(e=>e.label===l);
+  const pos=all.filter(e=>e.pol==='pos'&&!SPECIAL.includes(e.label)).sort((a,b)=>(b.label==='밝고 적극적으로 참여함')-(a.label==='밝고 적극적으로 참여함'));
+  const neg=all.filter(e=>e.pol==='neg'),sup=all.filter(e=>e.pol==='sup');
+  const used=new Set();
+  const freq=(e,i)=>{if(e.label==='밝고 적극적으로 참여함')return e.weeks.length>=3?'매 수업 ':'';let a=e.weeks.length>=3?'꾸준히 ':e.weeks.length===2?'여러 활동에서 ':'';if(a&&used.has(a))a=a==='꾸준히 '?'늘 ':'여러 차례 ';if(a){used.add(a);return a}return (wt(e.weeks[0])?`${i===0&&e.star?'특히 ':''}${wt(e.weeks[0])} 활동에서 `:(e.star&&i===0?'특히 ':''))};
+  const stem=e=>STEM[e.label]||`'${e.label}' 모습을 보였`;
+  const out=[];
+  const cl=pos.slice(0,3).map((e,i)=>freq(e,i)+stem(e));
+  if(cl.length>=2)out.push(`${cl[0]}으며, ${cl[1]}습니다.`);else if(cl.length)out.push(`${cl[0]}습니다.`);
+  if(cl[2])out.push(`${cl[2]}습니다.`);
+  const last=D.weeks.length;const g=[];
+  for(let w=1;w<last;w++){const k=cid+'|'+w+'|'+sid;if((D.att[k]||{}).v==='p'&&(D.ach[k]||{}).v)g.push([w,D.ach[k].v])}
+  if(g.length>=3){const top=g.filter(x=>x[1]==='매우잘함'),good=g.filter(x=>x[1]==='잘함'||x[1]==='매우잘함');
+    const tt=top.map(x=>wt(x[0])).filter(Boolean).slice(0,3);
+    if(top.length/g.length>=.5)out.push(`대부분의 활동에서 높은 성취를 보였${tt.length?`으며, 특히 ${tt.join(', ')} 활동에서 우수한 성취를 거두었`:''}습니다.`);
+    else if(good.length/g.length>=.7)out.push(`대부분의 활동을 안정적으로 해결하였${tt.length?`으며, 특히 ${tt.join(', ')} 활동에서 높은 성취를 거두었`:''}습니다.`);
+    else if(tt.length)out.push(`특히 ${tt.join(', ')} 활동에서 높은 성취를 거두었습니다.`);}
+  if(neg.length){const n=neg[0],np=NEGP[n.label]||`'${n.label}'(으)로 기록된 모습`;
+    if(sup.length){out.push(`${np}이 있어, ${SUPP[sup[0].label]||`'${sup[0].label}' 방식으로`} 지도하였습니다.`);if(has('힌트 후 스스로 다시 시도함'))out.push('이후 스스로 다시 시도하는 모습을 보였습니다.')}
+    else out.push(`${np}을 보이기도 하였습니다.`)}
+  else if(has('힌트 후 스스로 다시 시도함'))out.push('힌트를 받은 뒤 스스로 다시 시도하는 모습을 보였습니다.');
+  if(has('학기 초보다 점차 적극적으로 참여함'))out.push('학기 초보다 수업이 거듭될수록 점차 적극적으로 참여하였습니다.');
+  return out.join(' ');
+}
+function copyText(t,ta){
+  const fb=()=>{if(ta){ta.focus();ta.select()}toast('복사가 막혀 있어요. 글을 길게 눌러 복사해 주세요')};
+  try{navigator.clipboard.writeText(t).then(()=>toast('종합 평가를 복사했어요'),fb)}catch(e){fb()}
+}
+let rvSid=null,rvDraft='';
+function openReview(){
+  rvSid=null;
+  open(function draw(){
+    const c=cls();D.final=D.final||{};
+    if(!rvSid){
+      pn.innerHTML=`<div class="grab"></div><div class="pt"><h2>학기 말 검토</h2><small>${esc(c.name)} · ${D.weeks.length}주</small></div>
+        <p class="note">학생을 누르면 기록 근거와 종합 평가 초안을 볼 수 있어요. 반을 바꾸려면 닫고 위에서 반을 고르세요.</p>
+        ${c.roster.map(s=>{let p=0,a=0;for(let w=1;w<=D.weeks.length;w++){const v=(D.att[c.id+'|'+w+'|'+s]||{}).v;if(v==='p')p++;if(v==='a')a++}
+          const n=agg(c.id,s).reduce((x,e)=>x+e.weeks.length,0),f=D.final[c.id+'|'+s];
+          return `<button class="card" data-rs="${s}" style="width:100%;text-align:left;display:flex;align-items:center;gap:10px"><b style="flex:1;font-size:16px">${esc(D.students[s].name)}</b><span class="note" style="margin:0">출석 ${p} · 결석 ${a} · 관찰 ${n}</span><span class="pill ${f&&f.locked?'pos':f&&f.text?'sup':'neg'}">${f&&f.locked?'확정':f&&f.text?'작성 중':'미작성'}</span></button>`}).join('')}
+        <div class="act"><button data-x="1">닫기</button></div>`;
+      pn.querySelectorAll('[data-rs]').forEach(b=>b.onclick=()=>{rvSid=b.dataset.rs;rvDraft='';draw();pn.scrollTop=0});
+      pn.querySelector('[data-x]').onclick=close;return;
+    }
+    const s=rvSid,fk=c.id+'|'+s,f=D.final[fk]||{text:'',locked:false},all=agg(c.id,s),idx=c.roster.indexOf(s);
+    const strip=D.weeks.map((w,i)=>{const k=c.id+'|'+(i+1)+'|'+s,a=(D.att[k]||{}).v,v=(D.ach[k]||{}).v||'';
+      const lv=['노력필요','보통','잘함','매우잘함'].indexOf(v)+1;const bg=a==='a'?'var(--negbg)':lv?`var(--a${lv})`:'transparent';
+      return `<div title="${i+1}주차" style="flex:1;min-width:30px;text-align:center"><div style="font-size:10px;color:var(--mut)">${i+1}</div><div style="height:30px;border-radius:6px;border:1px solid var(--line);background:${bg};font-size:11px;line-height:28px;${lv===4?'color:#fff':''}">${a==='a'?'결':v?esc(v.slice(0,2)):''}</div></div>`}).join('');
+    const ev=l=>{const e=all.filter(x=>OFFMAP[x.label]===l);return e.length?e.map(x=>`<span class="pill ${x.pol}" style="display:inline-block;margin:2px 4px 2px 0">${x.star?'★ ':''}${esc(x.label)} · ${x.weeks.join('·')}주</span>`).join(''):'<span class="note" style="margin:0">기록 없음</span>'};
+    const other=all.filter(x=>!OFFMAP[x.label]);
+    const memos=D.weeks.map((w,i)=>{const m=D.memo[c.id+'|'+(i+1)+'|'+s];if(!m)return '';const t=[m.line,m.act&&'행동: '+m.act,m.help&&'도움: '+m.help,m.resp&&'반응: '+m.resp].filter(Boolean).join(' / ');return t?`<li>${i+1}주차: ${esc(t)}</li>`:''}).join('');
+    pn.innerHTML=`<div class="grab"></div><div class="pt"><button class="ib" style="color:var(--ink)" data-back="1" aria-label="목록">←</button><h2>${esc(D.students[s].name)}</h2>
+        <button class="ib" style="color:var(--ink)" data-mv="-1" aria-label="이전 학생" ${idx===0?'disabled':''}>◀</button><button class="ib" style="color:var(--ink)" data-mv="1" aria-label="다음 학생" ${idx===c.roster.length-1?'disabled':''}>▶</button></div>
+      <div class="sec">주차별 성취도</div><div style="display:flex;gap:3px;overflow-x:auto">${strip}</div>
+      ${OFFG.map(([gname,its])=>`<div class="sec">${gname}</div>${its.map(l=>`<div style="display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:14px"><b>${l}</b><div>${ev(l)}</div></div>`).join('')}`).join('')}
+      <div class="sec">그 밖의 기록 (수학 능력·지도 등)</div><div>${other.length?other.map(x=>`<span class="pill ${x.pol}" style="display:inline-block;margin:2px 4px 2px 0">${x.star?'★ ':''}${esc(x.label)} · ${x.weeks.join('·')}주</span>`).join(''):'<span class="note">기록 없음</span>'}</div>
+      ${memos?`<div class="sec">메모</div><ul style="margin:0;padding-left:18px;font-size:14px">${memos}</ul>`:''}
+      <div class="sec">종합 평가 ${f.locked?'<span class="pill pos">확정</span>':''}</div>
+      <textarea id="ft" ${f.locked?'readonly':''} style="width:100%;min-height:150px;border-radius:12px;border:1px solid var(--line);background:${f.locked?'var(--bg)':'var(--card)'};color:var(--ink);padding:12px;font:inherit;font-size:16px;line-height:1.6" placeholder="[초안 만들기]를 누르면 기록을 바탕으로 문장이 만들어져요.">${esc(f.text)}</textarea>
+      <p class="note" id="fc">${f.text.length}자 · 기록에 없는 내용은 만들지 않아요. 꼭 읽고 고쳐 주세요.</p>
+      ${rvDraft?`<div class="card"><div class="ch"><b>새 초안</b><span class="pill sup">확정본은 그대로</span></div><p style="font-size:15px;margin:6px 0">${esc(rvDraft)}</p><div class="act"><button data-cpd="1">새 초안 복사</button></div></div>`:''}
+      <div class="act">${f.locked?`<button data-un="1">확정 풀기</button><button data-gen="1">새 초안 보기</button><button class="pri" data-cp="1">복사</button>`:`<button data-gen="1">초안 만들기</button><button data-lock="1">확정</button><button class="pri" data-cp="1">복사</button>`}</div>`;
+    const ta=pn.querySelector('#ft');
+    const keep=()=>{if(f.locked)return;const v=ta.value;if(v!==(D.final[fk]||{}).text){snap();D.final[fk]={text:v,locked:false,t:now()};save()}};
+    ta.oninput=()=>{pn.querySelector('#fc').firstChild.textContent=ta.value.length+'자 · 기록에 없는 내용은 만들지 않아요. 꼭 읽고 고쳐 주세요.'};
+    ta.onblur=keep;
+    pn.querySelector('[data-back]').onclick=()=>{keep();rvSid=null;draw()};
+    pn.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{keep();const n=c.roster[idx+(+b.dataset.mv)];if(n){rvSid=n;rvDraft='';draw();pn.scrollTop=0}});
+    pn.querySelector('[data-gen]').onclick=()=>{const t=gen(c.id,s);if(!t){toast('이 학생은 아직 문장으로 만들 기록이 없어요');return}
+      if(f.locked){rvDraft=t;draw();return}
+      if(ta.value.trim()&&ta.value!==t){snap()}D.final[fk]={text:t,locked:false,t:now()};save();draw();toast('초안을 만들었어요 · 읽고 고쳐 주세요')};
+    const lk=pn.querySelector('[data-lock]');if(lk)lk.onclick=()=>{if(!ta.value.trim()){toast('먼저 종합 평가를 써 주세요');return}snap();D.final[fk]={text:ta.value,locked:true,t:now()};save();draw();toast('확정했어요 · 초안을 다시 만들어도 이 글은 그대로예요')};
+    const un=pn.querySelector('[data-un]');if(un)un.onclick=()=>{snap();D.final[fk]={...f,locked:false,t:now()};save();rvDraft='';draw()};
+    pn.querySelector('[data-cp]').onclick=()=>{keep();copyText(ta.value,ta)};
+    const cpd=pn.querySelector('[data-cpd]');if(cpd)cpd.onclick=()=>copyText(rvDraft);
+  });
+}
+
 /* 메뉴 */
 $('#menu').onclick=()=>open(function draw(){
   pn.innerHTML=`<div class="grab"></div><div class="pt"><h2>메뉴</h2></div>
-    <div class="act" style="margin-top:4px"><button class="pri" data-set="1">학기 설정 (주차·활동명)</button></div>
-    <p class="note">세이브 파일 보내기·불러오기, 학기 말 검토, 반·명단 설정은 다음 단계에서 붙어요.</p>
+    <div class="act" style="margin-top:4px"><button class="pri" data-rv="1">학기 말 검토 · 종합 평가</button></div>
+    <div class="act" style="margin-top:4px"><button data-set="1">학기 설정 (주차·활동명)</button></div>
+    <p class="note">세이브 파일 보내기·불러오기와 반·명단 설정은 다음 단계에서 붙어요.</p>
     <div class="card"><div class="ch"><b>가상 데이터로 초기화</b></div><p class="note">지금까지 입력한 미리보기 기록을 지우고 처음 상태로 돌려요.</p>
     <div class="act"><button class="warn" data-reset="1">초기화</button></div></div>
     <div class="act"><button data-x="1">닫기</button></div>`;
   pn.querySelector('[data-x]').onclick=close;
   pn.querySelector('[data-set]').onclick=openSettings;
+  pn.querySelector('[data-rv]').onclick=openReview;
   pn.querySelector('[data-reset]').onclick=e=>{const b=e.currentTarget;if(b.dataset.sure){snap();D=makeSample();save();close();toast('가상 데이터로 초기화했어요 · ↶로 되돌릴 수 있어요')}else{b.dataset.sure=1;b.textContent='한 번 더 누르면 초기화'}};
 });
 
