@@ -270,7 +270,9 @@ function render(){
   const pres=c.roster.filter(s=>attOf(s)==='p');
   const done=pres.filter(s=>achOf(s)).length;
   const oc=c.roster.reduce((n,s)=>n+obsOf(s).length,0);
-  $('#sum').innerHTML=`<span>출석 <b>${pres.length}/${c.roster.length}</b></span><span>성취도 <b>${done}/${pres.length}</b></span><span>관찰 <b>${oc}</b></span>`;
+  const days=Math.floor((now()-(D.lastExport||D.firstT||now()))/864e5);
+  $('#sum').innerHTML=`<span>출석 <b>${pres.length}/${c.roster.length}</b></span><span>성취도 <b>${done}/${pres.length}</b></span><span>관찰 <b>${oc}</b></span>${days>=14?`<button id="bk" style="margin-left:auto;font-size:12px;color:var(--stamp);font-weight:700">${D.lastExport?days+'일째 백업 안 함':'백업해 두세요'} →</button>`:''}`;
+  const bk=document.getElementById('bk');if(bk)bk.onclick=openIO;
   const wl=(D.weekly[D.cur.c+'|'+D.cur.w]||[]);
   $('#ext').innerHTML=`<div class="t"><b>이번 주 추가 평가</b><small>${wl.length?wl.map(i=>esc(itm(i).label)).join(' · '):'원하는 주에만 항목을 골라 학생을 지정해요'}</small></div><span class="go">${wl.length?'이어서':'항목 고르기'}</span>`;
   const head=sc.length===1?`<span>이름</span><span>출결</span><span style="grid-column:3/7">성취도</span><span>관찰</span>`:`<span>이름</span><span>출결</span>${sc.map(g=>`<span>${g[1]}</span>`).join('')}<span>관찰</span>`;
@@ -696,6 +698,7 @@ function openMine(){
 
 /* 세이브 파일 */
 const ymd=()=>{const d=new Date();return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`};
+function markExport(){D.lastExport=now();save()}
 function packSave(){return JSON.stringify({app:'kokkokkok',kind:'save',ver:1,owner:D.owner,teacher:D.teacher,semester:D.semester,exported:now(),data:D})}
 function saveName(){return `콕콕콕_${D.teacher||'선생님'}_${D.semester}_${ymd()}.json`.replace(/[\\/:*?"<>|\s]+/g,'_')}
 function mergeInto(A,B){
@@ -733,11 +736,11 @@ function openIO(){
           <div class="act"><button data-cn2="1">취소</button><button class="pri" data-mg="1">합치기</button></div></div>`:''}</div>
       <div class="act"><button data-x="1">닫기</button></div>`;
     pn.querySelector('[data-x]').onclick=close;
-    pn.querySelector('[data-tx]').onclick=()=>{mode='tx';draw();copyText(packSave(),pn.querySelector('#sv'))};
+    pn.querySelector('[data-tx]').onclick=()=>{markExport();mode='tx';draw();copyText(packSave(),pn.querySelector('#sv'))};
     pn.querySelector('[data-ex]').onclick=()=>{const name=saveName(),txt=packSave();
       try{const file=new File([txt],name,{type:'application/json'});
-        if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).catch(()=>{});return}
-        const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();toast('세이브 파일을 저장했어요 · 안 보이면 [글자로 복사]를 쓰세요')}
+        if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).then(markExport).catch(()=>{});return}
+        const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();markExport();toast('세이브 파일을 저장했어요 · 안 보이면 [글자로 복사]를 쓰세요')}
       catch(e){mode='tx';draw();toast('파일 보내기가 막혀 있어요 · 글자로 복사해 주세요')}};
     const read=txt=>{let f;try{f=JSON.parse(txt)}catch(e){msg='콕콕콕 세이브 파일이 아니에요.';pend=null;draw();return}
       if(!f||f.app!=='kokkokkok'||f.kind!=='save'||!f.data){msg='콕콕콕 세이브 파일이 아니에요.';pend=null;draw();return}
@@ -768,6 +771,8 @@ $('#menu').onclick=()=>open(function draw(){
   pn.querySelector('[data-reset]').onclick=e=>{const b=e.currentTarget;if(b.dataset.sure){snap();D=makeSample();D.grades={};fillGrades(D);delete D.needGrades;save();close();toast('가상 데이터로 초기화했어요 · ↶로 되돌릴 수 있어요')}else{b.dataset.sure=1;b.textContent='한 번 더 누르면 초기화'}};
 });
 
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
+if(!D.firstT)D.firstT=now();
 if(D.needGrades){D.grades=D.grades||{};fillGrades(D);delete D.needGrades}
 save();render();
 }
