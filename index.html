@@ -453,19 +453,97 @@ function copyText(t,ta){
   const fb=()=>{if(ta){ta.focus();ta.select()}toast('복사가 막혀 있어요. 글을 길게 눌러 복사해 주세요')};
   try{navigator.clipboard.writeText(t).then(()=>toast('종합 평가를 복사했어요'),fb)}catch(e){fb()}
 }
-let rvSid=null,rvDraft='';
+
+/* AI 프롬프트 */
+const RULES=`[작성 규칙]
+1. 아래 관찰 기록에 있는 내용만 근거로 써 주세요. 기록에 없는 행동, 전략, 성취는 덧붙이지 마세요.
+2. 한 번만 기록된 관찰에는 '매 수업', '꾸준히', '항상' 같은 말을 쓰지 마세요. 여러 번 기록된 관찰에만 써 주세요.
+3. 어려움은 성격을 단정하지 말고, 수업에서 보인 행동과 교사가 한 지도를 함께 써 주세요. (예: 어려워지면 풀이를 멈추려는 모습이 있어, 힌트를 주어 다음 방법을 스스로 생각해 볼 수 있도록 지도하였습니다.)
+4. 유창성(여러 답을 찾으려는 적극성)과 독창성(실제로 독특한 답을 찾아냄)은 구분해서 써 주세요.
+5. 기록이 적으면 근거가 있는 강점을 중심으로 짧게 써 주세요.
+6. 활동 이름과 성취도 점수는 쓰지 마세요.
+7. 학생 이름은 쓰지 마세요.
+8. 학생당 한 문단, 2~4문장, '~하였습니다', '~보였습니다' 같은 정중한 평가 문체로 써 주세요.
+9. '현재 초안'이 있으면 그 내용을 살려 자연스럽게 다듬어 주세요. '교사 문장'은 뜻을 바꾸지 말고 자연스럽게 녹여 주세요.
+
+[문체 예시]
+발표에서는 다소 소극적인 모습을 보이기도 하였으나, 수업에는 높은 집중도로 참여하는 학생입니다. 대부분의 활동에서 높은 성취를 보였으며, 특히 논리적 추론과 도형에 대한 이해가 필요한 활동에서 강점이 돋보였습니다.
+학기 초에는 수업 참여에 조심스러운 모습을 보였으나, 수업이 거듭되면서 점차 적극적으로 참여하였습니다. 어려운 문제를 만나도 끝까지 고민하며 해결을 시도하는 끈기가 돋보였습니다.`;
+function stuBlock(cid,sid,no){
+  const all=agg(cid,sid),f=(D.final||{})[cid+'|'+sid]||{};
+  const fmt=e=>`${e.label}(${e.weeks.length}회${e.star?', 특히 돋보임':''})`;
+  const grp=p=>all.filter(e=>e.pol===p&&!(itm(e.item)||{}).say).map(fmt).join(', ');
+  const says=all.filter(e=>(itm(e.item)||{}).say).map(e=>itm(e.item).say);
+  const memos=D.weeks.map((w,i)=>{const m=D.memo[cid+'|'+(i+1)+'|'+sid];return m?[m.line,m.act,m.help,m.resp].filter(Boolean).join(' / '):''}).filter(Boolean);
+  const L=[`학생 ${no}`];
+  if(!all.length&&!memos.length)L.push('- 기록 없음');
+  if(grp('pos'))L.push('- 잘한 점: '+grp('pos'));
+  if(grp('neg'))L.push('- 도움 필요: '+grp('neg'));
+  if(grp('sup'))L.push('- 교사 지도: '+grp('sup'));
+  says.forEach(t=>L.push('- 교사 문장: '+t));
+  memos.forEach(t=>L.push('- 메모: '+t));
+  if(f.text)L.push('- 현재 초안: '+f.text);
+  return L.join('\n');
+}
+function makePrompt(cid,sids){
+  const many=sids.length>1;
+  return `초등학교 창의력수학교실 선생님의 학기 말 종합 평가 작성을 도와주세요.
+아래 학생별 관찰 기록만 근거로 ${many?'학생마다 ':''}종합 평가 한 문단을 써 주세요.
+
+${RULES}
+
+[출력 형식]
+${many?'학생 1: (문단)\n학생 2: (문단)\n…':'학생 1: (문단)'}
+다른 설명 없이 이 형식으로만 답해 주세요. 기록이 없는 학생은 '학생 n: 기록 없음'이라고만 써 주세요.
+
+[학생별 기록]
+${sids.map((s,i)=>stuBlock(cid,s,i+1)).join('\n\n')}`;
+}
+let rvSid=null,rvDraft='',rvMode='',rvPrompt='';
+
+function panel(c){
+  if(!rvMode)return '';
+  const st=s=>{const f=D.final[c.id+'|'+s];return f&&f.locked?'l':f&&f.text?'w':'e'};
+  const n={e:0,w:0,l:0};c.roster.forEach(s=>n[st(s)]++);
+  if(rvMode==='bulk')return `<div class="card"><div class="ch"><b>전체 초안 만들기</b></div>
+    <p class="note">미작성 ${n.e}명 · 작성 중 ${n.w}명 · 확정 ${n.l}명. 확정한 학생은 건드리지 않아요. 만든 뒤 ↶로 한 번에 되돌릴 수 있어요.</p>
+    <div class="act"><button class="pri" data-bk="e">미작성 ${n.e}명만 만들기</button><button data-bk="w">작성 중까지 새로 (${n.e+n.w}명)</button></div></div>`;
+  if(rvMode==='prompt')return `<div class="card"><div class="ch"><b>AI에게 보낼 프롬프트</b><span class="pill sup">이름 없이 '학생 1, 2…'</span></div>
+    <p class="note">ChatGPT, Claude, Gemini 같은 AI에 붙여 넣으세요. 학생 이름은 들어가지 않고 명단 순서대로 번호만 붙어요. AI 답을 복사해 [AI 결과 붙여넣기]에 넣으면 학생별 초안으로 들어가요.</p>
+    <textarea id="pt" readonly style="width:100%;height:180px;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px;font:inherit;font-size:13px">${esc(rvPrompt)}</textarea>
+    <div class="act"><button class="pri" data-cpp="1">프롬프트 복사</button></div></div>`;
+  if(rvMode==='paste')return `<div class="card"><div class="ch"><b>AI 결과 붙여넣기</b></div>
+    <p class="note">'학생 1: …' 형식의 AI 답을 통째로 붙여 넣으세요. 번호는 이 반 명단 순서예요. 확정한 학생은 바뀌지 않아요.</p>
+    <textarea id="ar" style="width:100%;height:160px;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px;font:inherit;font-size:15px" placeholder="학생 1: 밝고 적극적인 태도로…"></textarea>
+    <div class="act"><button class="pri" data-ap="1">학생별 초안에 넣기</button></div></div>`;
+  return '';
+}
+function parseAI(t){const r={};let cur=null;t.split(/\r?\n/).forEach(line=>{const m=line.match(/^\s*[*#\-]*\s*학생\s*(\d+)\s*\**\s*[:：.)\]]\s*\**\s*(.*)$/);if(m){cur=+m[1];r[cur]=m[2].trim()}else if(cur&&line.trim())r[cur]=(r[cur]+' '+line.trim()).trim()});return r}
+function bindPanel(c,draw){
+  pn.querySelectorAll('[data-bk]').forEach(b=>b.onclick=()=>{const all=b.dataset.bk==='w';let made=0,none=0;snap();
+    c.roster.forEach(s=>{const k=c.id+'|'+s,f=D.final[k];if(f&&f.locked)return;if(f&&f.text&&!all)return;const t=gen(c.id,s);if(!t){none++;return}D.final[k]={text:t,locked:false,t:now()};made++});
+    save();rvMode='';draw();toast(`${made}명 초안을 만들었어요${none?` · 기록이 없는 ${none}명은 비워 뒀어요`:''}`)});
+  const cp=pn.querySelector('[data-cpp]');if(cp)cp.onclick=()=>copyText(rvPrompt,pn.querySelector('#pt'));
+  const ap=pn.querySelector('[data-ap]');if(ap)ap.onclick=()=>{const r=parseAI(pn.querySelector('#ar').value);const nums=Object.keys(r);if(!nums.length){toast("'학생 1:' 형식을 찾지 못했어요");return}
+    let put=0,skip=0;snap();nums.forEach(n=>{const s=c.roster[n-1],t=r[n];if(!s||!t||/^기록\s*없음/.test(t)){skip++;return}const k=c.id+'|'+s,f=D.final[k];if(f&&f.locked){skip++;return}D.final[k]={text:t,locked:false,t:now()};put++});
+    save();rvMode='';draw();toast(`${put}명 초안에 넣었어요${skip?` · ${skip}명은 건너뜀(확정·기록 없음)`:''}`)};
+}
 function openReview(){
-  rvSid=null;
+  rvSid=null;rvMode='';
   open(function draw(){
     const c=cls();D.final=D.final||{};
     if(!rvSid){
       pn.innerHTML=`<div class="grab"></div><div class="pt"><h2>학기 말 검토</h2><small>${esc(c.name)} · ${D.weeks.length}주</small></div>
         <p class="note">학생을 누르면 기록 근거와 종합 평가 초안을 볼 수 있어요. 반을 바꾸려면 닫고 위에서 반을 고르세요.</p>
+        <div class="act" style="margin-top:8px"><button data-m="bulk">전체 초안 만들기</button><button data-m="prompt">AI 프롬프트</button><button data-m="paste">AI 결과 붙여넣기</button></div>
+        ${panel(c)}
         ${c.roster.map(s=>{let p=0,a=0;for(let w=1;w<=D.weeks.length;w++){const v=(D.att[c.id+'|'+w+'|'+s]||{}).v;if(v==='p')p++;if(v==='a')a++}
           const n=agg(c.id,s).reduce((x,e)=>x+e.weeks.length,0),f=D.final[c.id+'|'+s];
           return `<button class="card" data-rs="${s}" style="width:100%;text-align:left;display:flex;align-items:center;gap:10px"><b style="flex:1;font-size:16px">${esc(D.students[s].name)}</b><span class="note" style="margin:0">출석 ${p} · 결석 ${a} · 관찰 ${n}</span><span class="pill ${f&&f.locked?'pos':f&&f.text?'sup':'neg'}">${f&&f.locked?'확정':f&&f.text?'작성 중':'미작성'}</span></button>`}).join('')}
         <div class="act"><button data-x="1">닫기</button></div>`;
-      pn.querySelectorAll('[data-rs]').forEach(b=>b.onclick=()=>{rvSid=b.dataset.rs;rvDraft='';draw();pn.scrollTop=0});
+      pn.querySelectorAll('[data-rs]').forEach(b=>b.onclick=()=>{rvSid=b.dataset.rs;rvDraft='';rvMode='';draw();pn.scrollTop=0});
+      pn.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{rvMode=rvMode===b.dataset.m?'':b.dataset.m;if(rvMode==='prompt')rvPrompt=makePrompt(c.id,c.roster);draw()});
+      bindPanel(c,draw);
       pn.querySelector('[data-x]').onclick=close;return;
     }
     const s=rvSid,fk=c.id+'|'+s,f=D.final[fk]||{text:'',locked:false},all=agg(c.id,s),idx=c.roster.indexOf(s);
@@ -484,14 +562,16 @@ function openReview(){
       <div class="sec">종합 평가 ${f.locked?'<span class="pill pos">확정</span>':''}</div>
       <textarea id="ft" ${f.locked?'readonly':''} style="width:100%;min-height:150px;border-radius:12px;border:1px solid var(--line);background:${f.locked?'var(--bg)':'var(--card)'};color:var(--ink);padding:12px;font:inherit;font-size:16px;line-height:1.6" placeholder="[초안 만들기]를 누르면 관찰 기록만으로 문장이 만들어져요.">${esc(f.text)}</textarea>
       <p class="note" id="fc">${f.text.length}자 · 관찰로 기록한 내용만 문장으로 만들어요. 꼭 읽고 고쳐 주세요.</p>
+      ${rvPrompt&&rvMode==='one'?`<div class="card"><div class="ch"><b>이 학생 AI 프롬프트</b></div><textarea id="pt" readonly style="width:100%;height:150px;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px;font:inherit;font-size:13px">${esc(rvPrompt)}</textarea><p class="note">AI 답에서 '학생 1:' 뒤의 문단만 위 칸에 붙여 넣고 고치세요.</p></div>`:''}
       ${rvDraft?`<div class="card"><div class="ch"><b>새 초안</b><span class="pill sup">확정본은 그대로</span></div><p style="font-size:15px;margin:6px 0">${esc(rvDraft)}</p><div class="act"><button data-cpd="1">새 초안 복사</button></div></div>`:''}
-      <div class="act">${f.locked?`<button data-un="1">확정 풀기</button><button data-gen="1">새 초안 보기</button><button class="pri" data-cp="1">복사</button>`:`<button data-gen="1">초안 만들기</button><button data-lock="1">확정</button><button class="pri" data-cp="1">복사</button>`}</div>`;
+      <div class="act">${f.locked?`<button data-un="1">확정 풀기</button><button data-gen="1">새 초안 보기</button><button class="pri" data-cp="1">복사</button>`:`<button data-gen="1">초안 만들기</button><button data-lock="1">확정</button><button class="pri" data-cp="1">복사</button>`}</div>
+      <div class="act" style="margin-top:8px"><button data-ai="1">이 학생 AI 프롬프트 복사</button></div>`;
     const ta=pn.querySelector('#ft');
     const keep=()=>{if(f.locked)return;const v=ta.value;if(v!==(D.final[fk]||{}).text){snap();D.final[fk]={text:v,locked:false,t:now()};save()}};
     ta.oninput=()=>{pn.querySelector('#fc').firstChild.textContent=ta.value.length+'자 · 관찰로 기록한 내용만 문장으로 만들어요. 꼭 읽고 고쳐 주세요.'};
     ta.onblur=keep;
-    pn.querySelector('[data-back]').onclick=()=>{keep();rvSid=null;draw()};
-    pn.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{keep();const n=c.roster[idx+(+b.dataset.mv)];if(n){rvSid=n;rvDraft='';draw();pn.scrollTop=0}});
+    pn.querySelector('[data-back]').onclick=()=>{keep();rvSid=null;rvMode='';draw()};
+    pn.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{keep();const n=c.roster[idx+(+b.dataset.mv)];if(n){rvSid=n;rvDraft='';rvMode='';draw();pn.scrollTop=0}});
     pn.querySelector('[data-gen]').onclick=()=>{const t=gen(c.id,s);if(!t){toast('이 학생은 아직 문장으로 만들 기록이 없어요');return}
       if(f.locked){rvDraft=t;draw();return}
       if(ta.value.trim()&&ta.value!==t){snap()}D.final[fk]={text:t,locked:false,t:now()};save();draw();toast('초안을 만들었어요 · 읽고 고쳐 주세요')};
@@ -499,6 +579,7 @@ function openReview(){
     const un=pn.querySelector('[data-un]');if(un)un.onclick=()=>{snap();D.final[fk]={...f,locked:false,t:now()};save();rvDraft='';draw()};
     pn.querySelector('[data-cp]').onclick=()=>{keep();copyText(ta.value,ta)};
     const cpd=pn.querySelector('[data-cpd]');if(cpd)cpd.onclick=()=>copyText(rvDraft);
+    pn.querySelector('[data-ai]').onclick=()=>{keep();rvPrompt=makePrompt(c.id,[s]);rvMode='one';draw();copyText(rvPrompt,pn.querySelector('#pt'))};
   });
 }
 
