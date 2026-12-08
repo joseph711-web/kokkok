@@ -462,7 +462,7 @@ const RULES=`[작성 규칙]
 4. 유창성(여러 답을 찾으려는 적극성)과 독창성(실제로 독특한 답을 찾아냄)은 구분해서 써 주세요.
 5. 기록이 적으면 근거가 있는 강점을 중심으로 짧게 써 주세요.
 6. 활동 이름과 성취도 점수는 쓰지 마세요.
-7. 학생 이름은 쓰지 마세요.
+7. 평가 문단 안에는 학생 이름을 쓰지 마세요.
 8. 학생당 한 문단, 2~4문장, '~하였습니다', '~보였습니다' 같은 정중한 평가 문체로 써 주세요.
 9. '현재 초안'이 있으면 그 내용을 살려 자연스럽게 다듬어 주세요. '교사 문장'은 뜻을 바꾸지 말고 자연스럽게 녹여 주세요.
 
@@ -475,7 +475,7 @@ function stuBlock(cid,sid,no,wn){
   const grp=p=>all.filter(e=>e.pol===p&&!(itm(e.item)||{}).say).map(fmt).join(', ');
   const says=all.filter(e=>(itm(e.item)||{}).say).map(e=>itm(e.item).say);
   const memos=D.weeks.map((w,i)=>{const m=D.memo[cid+'|'+(i+1)+'|'+sid];return m?[m.line,m.act,m.help,m.resp].filter(Boolean).join(' / '):''}).filter(Boolean);
-  const L=[`학생 ${no}${wn?` (${D.students[sid].name})`:''}`];
+  const L=[wn?D.students[sid].name:`학생 ${no}`];
   if(!all.length&&!memos.length)L.push('- 기록 없음');
   if(grp('pos'))L.push('- 잘한 점: '+grp('pos'));
   if(grp('neg'))L.push('- 도움 필요: '+grp('neg'));
@@ -493,8 +493,8 @@ function makePrompt(cid,sids,wn){
 ${RULES}
 
 [출력 형식]
-${many?'학생 1: (문단)\n학생 2: (문단)\n…':'학생 1: (문단)'}
-다른 설명 없이 이 형식으로만 답해 주세요. 기록이 없는 학생은 '학생 n: 기록 없음'이라고만 써 주세요.
+${(()=>{const lab=(x,i)=>wn?D.students[x].name:`학생 ${i+1}`;const ex=sids.slice(0,2).map((x,i)=>`${lab(x,i)}: (문단)`).join('\n');return ex+(many?'\n…':'')})()}
+줄 맨 앞에 ${wn?'학생 이름':"'학생 번호'"}과 쌍점(:)을 쓰고, 다른 설명 없이 이 형식으로만 답해 주세요. 기록이 없는 학생은 '${wn?'이름':'학생 n'}: 기록 없음'이라고만 써 주세요.
 
 [학생별 기록]
 ${sids.map((s,i)=>stuBlock(cid,s,i+1,wn)).join('\n\n')}`;
@@ -502,7 +502,7 @@ ${sids.map((s,i)=>stuBlock(cid,s,i+1,wn)).join('\n\n')}`;
 let rvSid=null,rvDraft='',rvMode='',rvPrompt='',rvName=null;
 function nameAsk(){return `<div class="card"><div class="ch"><b>학생 이름을 프롬프트에 넣을까요?</b></div>
   <p class="note">이 프롬프트는 ChatGPT, Claude, Gemini 같은 외부 AI 서비스에 붙여 넣게 됩니다. 학생 이름은 아이들의 개인정보이고, AI 서비스에 따라 대화 내용이 저장되거나 서비스 개선에 쓰일 수 있어요. 그래서 넣을지 직접 정하시도록 매번 물어봐요. 학원이나 학교의 개인정보 기준이 있다면 그에 따라 골라 주세요.</p>
-  <p class="note"><b>이름 없이</b>: 명단 순서대로 '학생 1', '학생 2'처럼 번호로만 표시돼요. AI 답을 [AI 결과 붙여넣기]에 넣으면 번호대로 각 학생에게 들어가요.<br><b>이름 포함</b>: '학생 1 (김가온)'처럼 번호 옆에 이름이 붙어 AI 답을 읽고 확인하기 쉬워요. 평가 문장 자체에는 이름을 쓰지 말라고 AI에게 안내돼요.</p>
+  <p class="note"><b>이름 없이</b>: 명단 순서대로 '학생 1', '학생 2'처럼 번호로만 표시돼요. AI 답을 [AI 결과 붙여넣기]에 넣으면 번호대로 각 학생에게 들어가요.<br><b>이름 포함</b>: AI 답이 '김가온: …'처럼 학생 이름으로 시작해 확인하기 쉬워요. 평가 문단 안에는 이름을 쓰지 말라고 AI에게 안내돼요.</p>
   <div class="act"><button class="pri" data-nm="no">이름 없이 만들기</button><button data-nm="yes">이름 포함해서 만들기</button></div></div>`}
 
 function panel(c){
@@ -518,12 +518,17 @@ function panel(c){
     <textarea id="pt" readonly style="width:100%;height:180px;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px;font:inherit;font-size:13px">${esc(rvPrompt)}</textarea>
     <div class="act"><button class="pri" data-cpp="1">프롬프트 복사</button></div></div>`;
   if(rvMode==='paste')return `<div class="card"><div class="ch"><b>AI 결과 붙여넣기</b></div>
-    <p class="note">'학생 1: …' 형식의 AI 답을 통째로 붙여 넣으세요. 번호는 이 반 명단 순서예요. 확정한 학생은 바뀌지 않아요.</p>
+    <p class="note">AI 답을 통째로 붙여 넣으세요. '김가온: …'처럼 이름으로 시작하면 이름으로, '학생 1: …'처럼 번호로 시작하면 명단 순서로 학생을 찾아요. 확정한 학생은 바뀌지 않아요.</p>
     <textarea id="ar" style="width:100%;height:160px;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px;font:inherit;font-size:15px" placeholder="학생 1: 밝고 적극적인 태도로…"></textarea>
     <div class="act"><button class="pri" data-ap="1">학생별 초안에 넣기</button></div></div>`;
   return '';
 }
-function parseAI(t){const r={};let cur=null;t.split(/\r?\n/).forEach(line=>{const m=line.match(/^\s*[*#\-]*\s*학생\s*(\d+)\s*\**\s*[:：.)\]]\s*\**\s*(.*)$/);if(m){cur=+m[1];r[cur]=m[2].trim()}else if(cur&&line.trim())r[cur]=(r[cur]+' '+line.trim()).trim()});return r}
+function parseAI(t,c){const r={};let cur=null;const clean=x=>x.replace(/^[\s*#\->]+/,'');
+  t.split(/\r?\n/).forEach(line=>{const L=clean(line);let hit=null,rest='';
+    const m=L.match(/^학생\s*(\d+)\s*(?:\([^)]*\))?\s*\**\s*[:：.)\]]\s*\**\s*(.*)$/);
+    if(m&&c.roster[+m[1]-1]){hit=c.roster[+m[1]-1];rest=m[2]}
+    else for(const sid of c.roster){const n=D.students[sid].name;if(L.startsWith(n)){const mm=L.slice(n.length).match(/^\s*(?:학생)?\s*\**\s*[:：]\s*\**\s*(.*)$/);if(mm){hit=sid;rest=mm[1];break}}}
+    if(hit){cur=hit;r[cur]=rest.trim()}else if(cur&&line.trim())r[cur]=(r[cur]+' '+line.trim()).trim()});return r}
 function bindNames(sids,cid,draw){
   pn.querySelectorAll('[data-nm]').forEach(b=>b.onclick=()=>{rvName=b.dataset.nm;rvPrompt=makePrompt(cid,sids,rvName==='yes');draw()});
   const rn=pn.querySelector('[data-rn]');if(rn)rn.onclick=()=>{rvName=null;rvPrompt='';draw()};
@@ -534,8 +539,8 @@ function bindPanel(c,draw){
     c.roster.forEach(s=>{const k=c.id+'|'+s,f=D.final[k];if(f&&f.locked)return;if(f&&f.text&&!all)return;const t=gen(c.id,s);if(!t){none++;return}D.final[k]={text:t,locked:false,t:now()};made++});
     save();rvMode='';draw();toast(`${made}명 초안을 만들었어요${none?` · 기록이 없는 ${none}명은 비워 뒀어요`:''}`)});
   const cp=pn.querySelector('[data-cpp]');if(cp)cp.onclick=()=>copyText(rvPrompt,pn.querySelector('#pt'));
-  const ap=pn.querySelector('[data-ap]');if(ap)ap.onclick=()=>{const r=parseAI(pn.querySelector('#ar').value);const nums=Object.keys(r);if(!nums.length){toast("'학생 1:' 형식을 찾지 못했어요");return}
-    let put=0,skip=0;snap();nums.forEach(n=>{const s=c.roster[n-1],t=r[n];if(!s||!t||/^기록\s*없음/.test(t)){skip++;return}const k=c.id+'|'+s,f=D.final[k];if(f&&f.locked){skip++;return}D.final[k]={text:t,locked:false,t:now()};put++});
+  const ap=pn.querySelector('[data-ap]');if(ap)ap.onclick=()=>{const r=parseAI(pn.querySelector('#ar').value,c);const nums=Object.keys(r);if(!nums.length){toast("'이름:' 또는 '학생 1:' 형식을 찾지 못했어요");return}
+    let put=0,skip=0;snap();nums.forEach(s=>{const t=r[s];if(!t||/^기록\s*없음/.test(t)){skip++;return}const k=c.id+'|'+s,f=D.final[k];if(f&&f.locked){skip++;return}D.final[k]={text:t,locked:false,t:now()};put++});
     save();rvMode='';draw();toast(`${put}명 초안에 넣었어요${skip?` · ${skip}명은 건너뜀(확정·기록 없음)`:''}`)};
 }
 function openReview(){
@@ -573,7 +578,7 @@ function openReview(){
       <textarea id="ft" ${f.locked?'readonly':''} style="width:100%;min-height:150px;border-radius:12px;border:1px solid var(--line);background:${f.locked?'var(--bg)':'var(--card)'};color:var(--ink);padding:12px;font:inherit;font-size:16px;line-height:1.6" placeholder="[초안 만들기]를 누르면 관찰 기록만으로 문장이 만들어져요.">${esc(f.text)}</textarea>
       <p class="note" id="fc">${f.text.length}자 · 관찰로 기록한 내용만 문장으로 만들어요. 꼭 읽고 고쳐 주세요.</p>
       ${rvMode==='one'&&!rvName?nameAsk():''}
-      ${rvPrompt&&rvMode==='one'?`<div class="card"><div class="ch"><b>이 학생 AI 프롬프트</b><span class="pill ${rvName==='yes'?'neg':'sup'}">${rvName==='yes'?'이름 포함':'이름 없이'}</span></div><textarea id="pt" readonly style="width:100%;height:150px;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px;font:inherit;font-size:13px">${esc(rvPrompt)}</textarea><p class="note">AI 답에서 '학생 1:' 뒤의 문단만 위 종합 평가 칸에 붙여 넣고 고치세요. <button class="lnk" data-rn="1" style="padding:0">이름 포함 여부 다시 고르기</button></p><div class="act"><button class="pri" data-cpo="1">프롬프트 복사</button></div></div>`:''}
+      ${rvPrompt&&rvMode==='one'?`<div class="card"><div class="ch"><b>이 학생 AI 프롬프트</b><span class="pill ${rvName==='yes'?'neg':'sup'}">${rvName==='yes'?'이름 포함':'이름 없이'}</span></div><textarea id="pt" readonly style="width:100%;height:150px;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px;font:inherit;font-size:13px">${esc(rvPrompt)}</textarea><p class="note">AI 답에서 맨 앞의 ${rvName==='yes'?esc(D.students[s].name):'학생 1'}: 뒤 문단만 위 종합 평가 칸에 붙여 넣고 고치세요. <button class="lnk" data-rn="1" style="padding:0">이름 포함 여부 다시 고르기</button></p><div class="act"><button class="pri" data-cpo="1">프롬프트 복사</button></div></div>`:''}
       ${rvDraft?`<div class="card"><div class="ch"><b>새 초안</b><span class="pill sup">확정본은 그대로</span></div><p style="font-size:15px;margin:6px 0">${esc(rvDraft)}</p><div class="act"><button data-cpd="1">새 초안 복사</button></div></div>`:''}
       <div class="act">${f.locked?`<button data-un="1">확정 풀기</button><button data-gen="1">새 초안 보기</button><button class="pri" data-cp="1">복사</button>`:`<button data-gen="1">초안 만들기</button><button data-lock="1">확정</button><button class="pri" data-cp="1">복사</button>`}</div>
       <div class="act" style="margin-top:8px"><button data-ai="1">이 학생 AI 프롬프트</button></div>`;
