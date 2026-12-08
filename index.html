@@ -95,7 +95,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--stamp);outline-
 <main class="wrap">
   <div class="sum" id="sum"></div>
   <button class="ext" id="ext"></button>
-  <div class="sample">가상 학생으로 채운 미리보기입니다.</div>
+  <div class="sample" id="demoNote" hidden>체험판 · 가상 학생 데이터예요. 실제 수업은 <a href="../" style="color:var(--sup)">실제 버전</a>에서 기록해 주세요.</div>
   <div class="list" id="list"></div>
 </main>
 
@@ -160,7 +160,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--stamp);outline-
 
 <script>
 {
-const KEY='kokkok.v1';
+const DEMO=window.KK_DEMO===true;
+const KEY=DEMO?'kokkok.demo.v1':'kokkok.v1';
 const G4=[['노력필요','노력'],['보통','보통'],['잘함','잘함'],['매우잘함','매우']];
 const CATS=[['att','태도'],['dis','성향'],['cre','창의성'],['abi','능력'],['sup','지도'],['my','내 항목']];
 const POL={pos:'잘한 점',neg:'도움 필요',sup:'교사 지도'};
@@ -182,12 +183,19 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 let seq=0;const uid=()=>Date.now().toString(36)+(seq++).toString(36)+Math.random().toString(36).slice(2,5);
 const now=()=>Date.now();
 
-function makeSample(){
-  const d={v:1,semester:'2026 가을학기',classes:[],students:{},weeks:[],att:{},ach:{},obs:[],memo:{},weekly:{},items:[],recent:[],cur:{c:'c1',w:7}};
-  WEEKS0.forEach((t,i)=>d.weeks.push({n:i+1,title:t}));d.lastLabel='참여';
+function baseItems(d){
   const pairs={};
   ITEMS0.forEach(([cat,pol,label,pk])=>{const id='i'+d.items.length;d.items.push({id,cat,pol,label,opp:null});if(pk){const [g,k]=pk.split('-');const base=g+'-'+k.slice(1);(pairs[base]=pairs[base]||{})[k[0]]=id}});
   Object.values(pairs).forEach(p=>{if(p.n&&p.p){d.items.find(x=>x.id===p.n).opp=p.p;d.items.find(x=>x.id===p.p).opp=p.n}});
+}
+function emptyData(keep){
+  const d={v:1,semester:'',classes:[],students:{},weeks:Array.from({length:13},(_,i)=>({n:i+1,title:''})),lastLabel:'참여',att:{},ach:{},obs:[],memo:{},weekly:{},items:[],recent:[],cur:{c:null,w:1},owner:uid(),teacher:(keep&&keep.teacher)||'',grades:{},final:{},firstT:now(),setT:0};
+  baseItems(d);return d;
+}
+function makeSample(){
+  const d={v:1,semester:'2026 가을학기',classes:[],students:{},weeks:[],att:{},ach:{},obs:[],memo:{},weekly:{},items:[],recent:[],cur:{c:'c1',w:7}};
+  WEEKS0.forEach((t,i)=>d.weeks.push({n:i+1,title:t}));d.lastLabel='참여';
+  baseItems(d);
   [['c1','4-1'],['c2','4-2']].forEach(([cid,name])=>{const roster=NAMES[cid].map((n,i)=>{const sid=cid+'s'+i;d.students[sid]={name:n};return sid});d.classes.push({id:cid,name,roster})});
   let r=11;const rnd=()=>(r=(r*9301+49297)%233280)/233280;
   const lab=t=>d.items.find(x=>x.label===t).id;
@@ -243,7 +251,7 @@ function makeSample(){
 
 let D,saved=true;const hist=[];
 try{const raw=localStorage.getItem(KEY);D=raw?JSON.parse(raw):null}catch(e){D=null}
-if(!D||D.v!==1||D.sampleVer!==2)D=makeSample();
+if(DEMO){if(!D||D.v!==1||D.sampleVer!==2)D=makeSample()}else if(!D||D.v!==1||D.sampleVer)D=emptyData();
 D.weeks.forEach(w=>delete w.scale);if(!D.lastLabel)D.lastLabel='참여';
 if(!D.owner)D.owner=uid();if(D.teacher==null)D.teacher='';D.grades=D.grades||{};D.final=D.final||{};
 function save(){try{localStorage.setItem(KEY,JSON.stringify(D));$('#st').textContent='저장됨 ✓'}catch(e){$('#st').textContent='저장 안 됨'}}
@@ -262,7 +270,17 @@ const obsOf=(sid,w=D.cur.w)=>D.obs.filter(o=>o.sid===sid&&o.cid===D.cur.c&&o.w==
 const attOf=sid=>(D.att[K(sid)]||{}).v||'';
 const achOf=sid=>(D.ach[K(sid)]||{}).v||'';
 
+function welcome(){
+  $('#sem').textContent=D.semester||'';$('#seg').innerHTML='';$('#wkl').innerHTML='<small>&nbsp;</small><span>시작 전</span>';$('#sum').innerHTML='';$('#ext').style.display='none';
+  $('#list').innerHTML=`<div style="padding:22px 18px"><h2 style="margin:0 0 6px;font-size:20px">콕콕콕을 시작해요</h2>
+    <p class="note" style="font-size:15px;line-height:1.6">처음 한 번만 학기, 주차 수, 반, 학생 명단을 입력하면 바로 기록할 수 있어요. 다른 기기에서 쓰던 기록이 있다면 세이브 파일을 불러오세요.</p>
+    <div class="act"><button class="pri" data-start="1">학기·반 설정하기</button></div><div class="act" style="margin-top:8px"><button data-load="1">세이브 파일 불러오기</button></div>
+    <p class="note">연습해 보고 싶다면 가상 학생이 들어 있는 <a href="demo/" style="color:var(--sup)">체험판</a>을 열어 보세요. 체험판 기록은 이 앱과 섞이지 않아요.</p></div>`;
+  $('#list').querySelector('[data-start]').onclick=openSettings;$('#list').querySelector('[data-load]').onclick=openIO;
+}
 function render(){
+  if(!D.classes.length){welcome();return}
+  $('#ext').style.display='';
   $('#sem').textContent=D.semester;
   $('#seg').innerHTML=D.classes.map(c=>`<button data-c="${esc(c.id)}" class="${c.id===D.cur.c?'on':''}">${esc(c.name)}</button>`).join('');
   $('#wkl').innerHTML=wk().title?`<small>${D.cur.w}주차${isLast()?' · 마지막 주':''}</small><span>${esc(wk().title)}</span>`:`<small>${isLast()?'마지막 주':'&nbsp;'}</small><span>${D.cur.w}주차</span>`;
@@ -299,7 +317,7 @@ document.addEventListener('click',e=>{
 $('#prev').onclick=()=>{if(D.cur.w>1){D.cur.w--;commit()}};
 $('#next').onclick=()=>{if(D.cur.w<D.weeks.length){D.cur.w++;commit()}};
 $('#undo').onclick=()=>{if(!hist.length){toast('되돌릴 작업이 없어요');return}D=JSON.parse(hist.pop());save();render();if($('#sh').classList.contains('open'))reopen();toast('직전 작업을 되돌렸어요')};
-$('#allp').onclick=()=>{const c=cls();const t=c.roster.filter(s=>!attOf(s));if(!t.length){toast('이미 모두 출결이 입력됐어요');return}snap();t.forEach(s=>D.att[K(s)]={v:'p',t:now()});commit();toast(`${t.length}명 출석 처리 · 결석생만 눌러 바꾸세요`)};
+$('#allp').onclick=()=>{if(!D.classes.length){openSettings();return}const c=cls();const t=c.roster.filter(s=>!attOf(s));if(!t.length){toast('이미 모두 출결이 입력됐어요');return}snap();t.forEach(s=>D.att[K(s)]={v:'p',t:now()});commit();toast(`${t.length}명 출석 처리 · 결석생만 눌러 바꾸세요`)};
 
 const sh=$('#sh'),pn=$('#pn');let reopen=()=>{};
 function open(fn){reopen=fn;fn();sh.classList.add('open')}
@@ -393,7 +411,7 @@ function openBulk(){
       snap();picked.forEach(s=>D.ach[K(s)]={v:g,t:now()});const over=[...picked].filter(s=>filled.includes(s)).length;save();close();toast(`${picked.size}명에게 '${g}' 적용${over?` (덮어쓰기 ${over}명)`:''} · 예외만 고치세요`)};
   });
 }
-$('#bulk').onclick=openBulk;
+$('#bulk').onclick=()=>D.classes.length?openBulk():openSettings();
 
 /* 이번 주 추가 평가 */
 let wTab='att',wStep='pick';
@@ -431,13 +449,13 @@ function openWeekly(){
     }
   });
 }
-$('#wbtn').onclick=openWeekly;$('#ext').onclick=openWeekly;
+$('#wbtn').onclick=$('#ext').onclick=()=>D.classes.length?openWeekly():openSettings();
 
 
 /* 학기 설정: 총 주차, 활동명(선택), 마지막 주 선택지 */
 function openSettings(){
   let n=D.weeks.length,titles=D.weeks.map(w=>w.title||''),sem=D.semester,last=D.lastLabel||'참여',tch=D.teacher||'';
-  let cl=D.classes.map(c=>({id:c.id,name:c.name,names:c.roster.map(s=>D.students[s].name).join('\n')}));
+  let cl=D.classes.map(c=>({id:c.id,name:c.name,names:c.roster.map(s=>D.students[s].name).join('\n')}));if(!cl.length)cl.push({id:null,name:'',names:''});
   open(function draw(){
     while(titles.length<n)titles.push('');
     pn.innerHTML=`<div class="grab"></div><div class="pt"><h2>학기 설정</h2></div>
@@ -462,13 +480,13 @@ function openSettings(){
     pn.querySelector('[data-addc]').onclick=()=>{grab();cl.push({id:null,name:'',names:''});draw()};
     pn.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{grab();n=Math.min(30,Math.max(1,n+(+b.dataset.n)));draw()});
     pn.querySelector('[data-x]').onclick=close;
-    pn.querySelector('[data-sv]').onclick=()=>{grab();snap();
+    pn.querySelector('[data-sv]').onclick=()=>{grab();if(!cl.some(x=>x.names.trim())){toast('반 이름과 학생 명단을 한 반 이상 적어 주세요');return}snap();
       D.semester=sem.trim()||'이번 학기';D.lastLabel=last.trim()||'참여';D.teacher=tch.trim();D.setT=now();
       cl.forEach(x=>{const names=x.names.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);let c=D.classes.find(y=>y.id===x.id);
         if(!c){if(!x.name.trim()&&!names.length)return;c={id:'c'+uid(),name:'',roster:[]};D.classes.push(c)}
         const pool=[...c.roster],ro=names.map(nm=>{const i=pool.findIndex(sid=>D.students[sid].name===nm);if(i>=0)return pool.splice(i,1)[0];const sid='s'+uid();D.students[sid]={name:nm};return sid});
         c.name=x.name.trim()||c.name||'새 반';c.roster=ro;c.t=now()});
-      if(!D.classes.find(c=>c.id===D.cur.c))D.cur.c=D.classes[0].id;
+      if(!D.classes.find(c=>c.id===D.cur.c)){D.cur.c=D.classes[0].id;D.cur.w=D.cur.w||1}
       D.weeks=Array.from({length:n},(_,i)=>({n:i+1,title:(titles[i]||'').trim()}));
       if(D.cur.w>n)D.cur.w=n;save();close();toast('학기 설정을 저장했어요')};
   });
@@ -699,8 +717,8 @@ function openMine(){
 /* 세이브 파일 */
 const ymd=()=>{const d=new Date();return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`};
 function markExport(){D.lastExport=now();save()}
-function packSave(){return JSON.stringify({app:'kokkokkok',kind:'save',ver:1,owner:D.owner,teacher:D.teacher,semester:D.semester,exported:now(),data:D})}
-function saveName(){return `콕콕콕_${D.teacher||'선생님'}_${D.semester}_${ymd()}.json`.replace(/[\\/:*?"<>|\s]+/g,'_')}
+function packSave(){return JSON.stringify({app:'kokkokkok',kind:'save',ver:1,demo:DEMO,owner:D.owner,teacher:D.teacher,semester:D.semester,exported:now(),data:D})}
+function saveName(){return `콕콕콕${DEMO?'체험판':''}_${D.teacher||'선생님'}_${D.semester}_${ymd()}.json`.replace(/[\\/:*?"<>|\s]+/g,'_')}
 function mergeInto(A,B){
   let add=0,upd=0,keep=0;
   const mapM=(a,b)=>{for(const k in b){if(!a[k]){a[k]=b[k];add++}else if((b[k].t||0)>(a[k].t||0)){a[k]=b[k];upd++}else if((b[k].t||0)<(a[k].t||0))keep++}};
@@ -732,7 +750,7 @@ function openIO(){
         <div class="act"><button data-rd="1">내용 확인</button></div>
         ${msg?`<p class="note" style="color:var(--neg)">${esc(msg)}</p>`:''}
         ${pend?`<div class="card" style="background:var(--bg)"><b>${esc(pend.f.teacher||'이름 없는 선생님')} · ${esc(pend.f.semester||'')}</b>
-          <p class="note">새 기록 ${pend.st.add}건 추가 · 더 최신 기록 ${pend.st.upd}건 반영 · 이 기기가 더 최신인 ${pend.st.keep}건은 유지${pend.other?'<br><b style="color:var(--neg)">다른 선생님 파일로 보여요. 내 기록과 섞여도 괜찮을 때만 합치세요.</b>':''}</p>
+          <p class="note">새 기록 ${pend.st.add}건 추가 · 더 최신 기록 ${pend.st.upd}건 반영 · 이 기기가 더 최신인 ${pend.st.keep}건은 유지${pend.other?'<br><b style="color:var(--neg)">다른 선생님 파일로 보여요. 내 기록과 섞여도 괜찮을 때만 합치세요.</b>':''}${pend.dm?'<br><b style="color:var(--neg)">체험판(가상 학생) 파일이에요. 실제 기록에 합치면 가상 학생이 섞여요.</b>':''}</p>
           <div class="act"><button data-cn2="1">취소</button><button class="pri" data-mg="1">합치기</button></div></div>`:''}</div>
       <div class="act"><button data-x="1">닫기</button></div>`;
     pn.querySelector('[data-x]').onclick=close;
@@ -745,7 +763,7 @@ function openIO(){
     const read=txt=>{let f;try{f=JSON.parse(txt)}catch(e){msg='콕콕콕 세이브 파일이 아니에요.';pend=null;draw();return}
       if(!f||f.app!=='kokkokkok'||f.kind!=='save'||!f.data){msg='콕콕콕 세이브 파일이 아니에요.';pend=null;draw();return}
       const clone=JSON.parse(JSON.stringify(D)),st=mergeInto(clone,f.data);msg='';
-      pend={f,st,other:!!(f.teacher&&D.teacher&&f.teacher!==D.teacher)};draw()};
+      pend={f,st,other:!!(f.teacher&&D.teacher&&f.teacher!==D.teacher),dm:!!f.demo&&!DEMO};draw()};
     pn.querySelector('[data-rd]').onclick=()=>{const fl=pn.querySelector('#fi').files[0],tx=pn.querySelector('#pt2').value.trim();
       if(fl){const r=new FileReader();r.onload=()=>read(String(r.result));r.readAsText(fl)}else if(tx)read(tx);else{msg='파일을 고르거나 글자를 붙여 넣어 주세요.';draw()}};
     const cn2=pn.querySelector('[data-cn2]');if(cn2)cn2.onclick=()=>{pend=null;draw()};
@@ -760,19 +778,22 @@ $('#menu').onclick=()=>open(function draw(){
     <div class="act" style="margin-top:8px"><button data-mine="1">내 항목 관리 (문장 고치기)</button></div>
     <div class="act" style="margin-top:4px"><button data-set="1">학기 설정 (주차·반·명단)</button></div>
     <div class="act" style="margin-top:4px"><button data-io="1">세이브 파일 보내기 · 불러오기</button></div>
-    <div class="card"><div class="ch"><b>가상 데이터로 초기화</b></div><p class="note">지금까지 입력한 미리보기 기록을 지우고 처음 상태로 돌려요.</p>
-    <div class="act"><button class="warn" data-reset="1">초기화</button></div></div>
+    ${DEMO?`<div class="card"><div class="ch"><b>가상 데이터로 초기화</b></div><p class="note">체험판에서 입력한 기록을 지우고 처음 가상 데이터로 돌려요.</p>
+    <div class="act"><button class="warn" data-reset="1">초기화</button></div></div>`:`<div class="card"><div class="ch"><b>모든 기록 지우기</b></div><p class="note">이 기기의 모든 반, 명단, 기록을 지워요. 먼저 세이브 파일을 보내 두세요. 지운 직후에는 ↶로 되돌릴 수 있어요.</p>
+    <div class="act"><button class="warn" data-reset="1">모두 지우기</button></div></div>
+    <p class="note">연습용 <a href="demo/" style="color:var(--sup)">체험판 열기</a> · 체험판 기록은 이 앱과 섞이지 않아요.</p>`}
     <div class="act"><button data-x="1">닫기</button></div>`;
   pn.querySelector('[data-x]').onclick=close;
   pn.querySelector('[data-set]').onclick=openSettings;
   pn.querySelector('[data-rv]').onclick=openReview;
   pn.querySelector('[data-mine]').onclick=openMine;
   pn.querySelector('[data-io]').onclick=openIO;
-  pn.querySelector('[data-reset]').onclick=e=>{const b=e.currentTarget;if(b.dataset.sure){snap();D=makeSample();D.grades={};fillGrades(D);delete D.needGrades;save();close();toast('가상 데이터로 초기화했어요 · ↶로 되돌릴 수 있어요')}else{b.dataset.sure=1;b.textContent='한 번 더 누르면 초기화'}};
+  pn.querySelector('[data-reset]').onclick=e=>{const b=e.currentTarget;if(b.dataset.sure){snap();if(DEMO){D=makeSample();D.grades={};fillGrades(D);delete D.needGrades}else D=emptyData(D);save();close();toast(DEMO?'가상 데이터로 초기화했어요 · ↶로 되돌릴 수 있어요':'모든 기록을 지웠어요 · ↶로 되돌릴 수 있어요')}else{b.dataset.sure=1;b.textContent='한 번 더 누르면 '+(DEMO?'초기화':'모두 지우기')}};
 });
 
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
 if(!D.firstT)D.firstT=now();
+if(DEMO){$('#demoNote').hidden=false;document.title='콕콕콕 체험판';$('.logo').insertAdjacentHTML('beforeend','<small style="font-size:12px;font-weight:600;margin-left:6px;background:#ffb38a;color:#1f4d3f;border-radius:6px;padding:1px 6px">체험판</small>')}
 if(D.needGrades){D.grades=D.grades||{};fillGrades(D);delete D.needGrades}
 save();render();
 }

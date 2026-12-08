@@ -151,7 +151,7 @@ function addFile(f){
   if(!f||f.app!=='kokkokkok'||f.kind!=='save'||!f.data)return false;
   const o=f.owner||f.data.owner||('x'+Date.now());const ex=H.files[o];
   if(ex){mergeInto(ex.data,f.data);ex.teacher=f.teacher||ex.teacher;ex.semester=f.semester||ex.semester;ex.exported=Math.max(ex.exported||0,f.exported||0)}
-  else H.files[o]={teacher:f.teacher||f.data.teacher||'이름 없는 선생님',semester:f.semester||f.data.semester||'',exported:f.exported||0,data:f.data};
+  else H.files[o]={teacher:(f.teacher||f.data.teacher||'이름 없는 선생님')+(f.demo?' (체험판)':''),semester:f.semester||f.data.semester||'',exported:f.exported||0,data:f.data};
   return true;
 }
 
