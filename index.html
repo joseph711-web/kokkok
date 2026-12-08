@@ -6,6 +6,11 @@
 <title>콕콕콕</title>
 <meta name="claude:search" content="콕콕콕은 창의력수학교실 선생님이 수업 직후 반 전체의 출결, 주차별 성취도, 관찰 기록을 몇 번의 터치로 남기는 기록 앱입니다. 학기 설정에서 총 주차와 주차별 활동명을 정하고, 학기 말에는 학생별 근거를 모아 종합 평가 초안을 만들어 복사합니다. 학생 한 명이 한 줄을 차지하는 출석부 형태이며, 아래쪽 시트에서 평가 항목을 골라 여러 학생에게 한꺼번에 기록합니다. 학급 출석부, 수업 관찰 기록장, 학생 평가 도우미와 비슷합니다.">
 <meta name="theme-color" content="#1f4d3f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="콕콕콕">
 <style>
 /* VOICE: 쉬는 시간 15분 안에 끝내는 차분하고 빠른 도구
    IDEA: 칠판색 표지의 출석부 — 한 학생이 한 줄, 도장 찍듯 콕 누른다
@@ -767,5 +772,6 @@ if(D.needGrades){D.grades=D.grades||{};fillGrades(D);delete D.needGrades}
 save();render();
 }
 </script>
+<script>try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claudeusercontent|claude\.ai/.test(location.host))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}</script>
 </body>
 </html>

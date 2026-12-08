@@ -6,6 +6,11 @@
 <title>콕콕콕 본부용</title>
 <meta name="claude:search" content="콕콕콕 본부용은 선생님들이 보낸 콕콕콕 세이브 파일을 모아 반별·학생별 학기말 평가표를 만들고 인쇄하는 사무실용 화면입니다. 왼쪽에서 선생님, 반, 학생을 골라 오른쪽에서 A4 평가표 미리보기를 보고, 양식 설정에서 기관명과 제목, 로고를 바꿉니다. 성적표 출력기, 평가표 일괄 인쇄 도구와 비슷합니다.">
 <meta name="theme-color" content="#1f4d3f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="콕콕콕 본부">
 <style>
 /* VOICE: 사무실에서 여러 반을 정리하는 차분하고 확실한 도구
    IDEA: 결재 서류철 — 왼쪽 목차 탭, 오른쪽에 한 장씩 넘기는 A4 평가표
@@ -256,5 +261,6 @@ $('#tplb').onclick=()=>{const T=H.tpl;
 render();
 }
 </script>
+<script>try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claudeusercontent|claude\.ai/.test(location.host))navigator.serviceWorker.register('../sw.js').catch(()=>{})}catch(e){}</script>
 </body>
 </html>
